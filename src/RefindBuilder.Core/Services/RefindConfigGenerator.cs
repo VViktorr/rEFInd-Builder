@@ -47,7 +47,10 @@ public sealed class RefindConfigGenerator
         if (!string.Equals(profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
         {
             builder.AppendLine();
-            builder.AppendLine($"include themes/{profile.ThemeId}/theme.conf");
+            var themeConfig = string.Equals(profile.ThemeId, "snowy", StringComparison.OrdinalIgnoreCase)
+                ? "refind-snowy.conf"
+                : $"themes/{profile.ThemeId}/theme.conf";
+            builder.AppendLine($"include {themeConfig}");
         }
 
         builder.AppendLine();
