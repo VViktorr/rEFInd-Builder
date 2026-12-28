@@ -23,7 +23,7 @@ The Windows inventory is evidence about what Windows can see. It is not evidence
 - Infrastructure stores one JSON profile per file in the current user's roaming application-data directory.
 - Profile saves and exports write a temporary file in the destination directory and replace the target only after serialization completes.
 - Profile import rejects malformed, oversized or invalid JSON documents. Every imported profile receives a new local GUID and creation timestamp, so an imported ID cannot overwrite an existing local profile.
-- Profile duplication copies the current editor settings into a new profile with its own GUID. Deletion requires explicit confirmation in the WPF UI.
+- Profile duplication copies the selected saved profile into a new profile with its own GUID. JSON export also targets the selected saved profile; unsaved editor changes must be saved first. Deletion requires explicit confirmation in the WPF UI.
 - refind.conf is generated as text in Core. The WPF layer shows the preview and asks the user where to save it.
 - The generator preserves manual menu entries via scanfor manual and supports the default and upstream Snowy theme layouts. Snowy's refind-snowy.conf is included at the end of generated refind.conf as the upstream instructions require.
 
