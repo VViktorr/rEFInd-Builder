@@ -1,22 +1,36 @@
 # Roadmap
 
-## MVP 0.1
-- [ ] WPF application shell (PL/EN, dark/light)
-- [ ] Windows hardware inventory (CPU, GPU, displays, USB VID/PID)
-- [ ] Editable hardware profiles
-- [ ] rEFInd configuration generation
-- [ ] ZIP package staging and SHA-256 manifest
-- [ ] Automated tests and Windows CI
+## MVP 0.1 — foundation
 
-## MVP 0.2
+- [x] WPF application shell and Polish dark dashboard
+- [x] Windows discovery for GPU, monitor and recognizable controller devices
+- [x] UEFI boot-mode and Secure Boot registry inspection
+- [x] Preliminary compatibility report with explicit unknown states
+- [x] Core profile model and profile validation
+- [x] Windows CI build workflow
+- [ ] English localization and light theme
+- [ ] CPU and complete USB VID/PID inventory
+- [ ] Editable/manual hardware selection
+- [ ] Automated unit tests and verified clean build
+
+## MVP 0.2 — profile and configuration
+
+- [ ] Save, load, clone and validate hardware profiles
+- [ ] Generate rEFInd configuration from a profile
+- [ ] Integrate pinned upstream rEFInd source as a separate component
 - [ ] Controller database and UEFI capability matrix
-- [ ] Integrate tested pre-boot USB HID/controller support
-- [ ] GOP/EDID diagnostics
+- [ ] GOP/EDID diagnostics beyond Windows inventory
 
-## MVP 0.3
+## MVP 0.3 — reproducible package
+
+- [ ] Stage EFI payload, configuration and theme assets
+- [ ] Generate SHA-256 manifest and package report
+- [ ] Export ZIP without writing to a physical disk
 - [ ] Secure Boot trust-chain diagnostics
-- [ ] Backup/restore and ESP dry-run
 
-## MVP 0.4
+## MVP 0.4 — installation
+
+- [ ] Backup and restore workflow
+- [ ] ESP dry-run and explicit target selection
 - [ ] Explicitly confirmed ESP installation workflow
 - [ ] USB media creation with destructive-operation safeguards
