@@ -287,6 +287,7 @@
                         </Grid>
                         <TextBlock Text="{Binding DiagnosticSummary}" FontWeight="SemiBold" Margin="0,13,0,0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding DiagnosticRecommendedMode}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding DiagnosticModeSummary}" Foreground="{StaticResource MutedBrush}" FontFamily="Consolas" FontSize="10" Margin="0,5,0,8" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding DiagnosticSource}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,4,0,10"/>
                         <ItemsControl ItemsSource="{Binding DiagnosticFindings}">
                             <ItemsControl.ItemTemplate>
