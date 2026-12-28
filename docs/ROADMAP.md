@@ -23,9 +23,11 @@
 - [x] Record exact upstream and controller-research commits in a lock file
 - [x] Verify upstream submodule SHA in Windows CI
 - [x] Build unsigned x64 rEFInd EFI with GNU-EFI in Linux CI
-- [x] Validate PE architecture and SBAT section; upload SHA-256 build report
-- [x] Stage EFI, generated configuration, icons, legal notices and optional upstream theme into ZIP
-- [x] Verify build-info.txt, SHA256SUMS.txt, EFI PE headers and upstream lock before packaging
+- [x] Build x64 GNU-EFI filesystem drivers in Linux CI
+- [x] Validate PE architecture, subsystem and SBAT metadata for EFI and drivers
+- [x] Upload binary, drivers, fonts, banners, provenance report and SHA-256 list
+- [x] Stage EFI, generated configuration, icons, fonts, banners, drivers, legal notices and optional upstream theme into ZIP
+- [x] Verify build-info.txt, SHA256SUMS.txt, EFI PE headers, driver count and upstream lock before packaging
 - [x] Add package manifest and package-level SHA256SUMS.txt
 - [ ] Add profile import/export and duplicate/delete workflows
 - [ ] Controller database and UEFI capability matrix
@@ -34,7 +36,7 @@
 ## MVP 0.3 — reproducible package and compatibility
 
 - [ ] Add cross-run artifact provenance/signature attestation
-- [ ] Theme selection UI and theme preview
+- [ ] Theme preview and custom theme import
 - [ ] Stage optional filesystem drivers only after compatibility validation
 - [ ] Secure Boot trust-chain diagnostics and signing policy
 - [ ] Hardware test matrix for GOP, EDID and controller protocols
