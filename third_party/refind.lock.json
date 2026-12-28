@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "components": {
+    "refind": {
+      "kind": "git-submodule",
+      "repository": "https://git.code.sf.net/p/refind/code",
+      "browseUrl": "https://sourceforge.net/p/refind/code/ci/cf542da4459ff18535b0ae3a7910af032834e469/tree/",
+      "path": "third_party/refind",
+      "commit": "cf542da4459ff18535b0ae3a7910af032834e469",
+      "version": "0.14.2-plus-upstream-master",
+      "commitDate": "2026-01-07"
+    },
+    "controllerResearch": {
+      "kind": "reference-only",
+      "repository": "https://github.com/VViktorr/rEFInd-XInput-Pad",
+      "ref": "release/patriot-6.4",
+      "commit": "1a95cbf82dcfa789384b18643a5d43e91c163a64",
+      "integrationStatus": "not-imported",
+      "reason": "Experimental hardware-specific Patriot build; review and port patches individually."
+    }
+  }
+}
