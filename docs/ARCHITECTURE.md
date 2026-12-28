@@ -6,7 +6,7 @@ The solution is split into three production projects and two test projects:
 - **RefindBuilder.Infrastructure** — Windows-only read-only discovery through WMI/registry, local JSON profile persistence and validated ZIP package staging.
 - **RefindBuilder.App** — WPF desktop shell, MVVM presentation layer and user-selected file dialogs.
 - **RefindBuilder.Core.Tests** — unit tests for profile validation, preflight assessment and refind.conf generation.
-- **RefindBuilder.Infrastructure.Tests** — Windows tests for local profile storage, corrupt-file handling and EFI staging ZIP output.
+- **RefindBuilder.Infrastructure.Tests** — Windows tests for local profile storage, import/export identity isolation, corrupt-file handling and EFI staging ZIP output.
 
 ## Boundaries
 
@@ -19,9 +19,11 @@ The Windows inventory is evidence about what Windows can see. It is not evidence
 
 ## Profiles and generated configuration
 
-- Boot profiles are domain records in Core and are validated before save or generation.
+- Boot profiles are domain records in Core and are validated before save, import, export or generation.
 - Infrastructure stores one JSON profile per file in the current user's roaming application-data directory.
-- Profile saves write a temporary file in the same directory and move it over the destination only after serialization completes.
+- Profile saves and exports write a temporary file in the destination directory and replace the target only after serialization completes.
+- Profile import rejects malformed, oversized or invalid JSON documents. Every imported profile receives a new local GUID and creation timestamp, so an imported ID cannot overwrite an existing local profile.
+- Profile duplication copies the current editor settings into a new profile with its own GUID. Deletion requires explicit confirmation in the WPF UI.
 - refind.conf is generated as text in Core. The WPF layer shows the preview and asks the user where to save it.
 - The generator preserves manual menu entries via scanfor manual and supports the default and upstream Snowy theme layouts. Snowy's refind-snowy.conf is included at the end of generated refind.conf as the upstream instructions require.
 
