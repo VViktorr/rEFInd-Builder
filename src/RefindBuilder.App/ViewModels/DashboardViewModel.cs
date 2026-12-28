@@ -60,6 +60,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _packageSha256Text = string.Empty;
     private string _diagnosticSummary = "Zaimportuj archiwum Patriot-log-*.zip z testu uruchomionego w rEFInd.";
     private string _diagnosticSource = string.Empty;
+    private string _diagnosticRecommendedMode = "Nie przeanalizowano trybów odczytu.";
     private string _diagnosticEvidenceText = string.Empty;
 
     public DashboardViewModel(
@@ -734,6 +735,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 DiagnosticFindings.Add(finding);
 
             DiagnosticSource = $"Źródło: {report.SourceFile} • zdarzenia kontrolera: {report.TraceEvents}";
+            DiagnosticRecommendedMode = report.RecommendedControllerMode is null
+                ? "Brak trybu z poprawnymi pakietami — potrzebny kolejny test."
+                : $"Rekomendowany tryb z tej sesji: {report.RecommendedControllerMode}";
             DiagnosticSummary = report.Summary;
             DiagnosticEvidenceText = report.Evidence.Count == 0
                 ? "Brak rozpoznanych wpisów licznikowych. Dostępny log może zawierać tylko raport GOP/EDID."
@@ -745,6 +749,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticFindings.Clear();
             DiagnosticSummary = $"Nie udało się odczytać archiwum: {exception.Message}";
             DiagnosticSource = string.Empty;
+            DiagnosticRecommendedMode = "Nie udało się wyznaczyć trybu.";
             DiagnosticEvidenceText = string.Empty;
         }
     }
