@@ -42,13 +42,22 @@ Do not advance the upstream pin simply by following master. Review the upstream 
 
 The XInput/Patriot repository is a separate, commit-pinned research input. Its full binary installer or MOK procedure must not be copied into the generic Builder. Review and port individual source patches against the pinned upstream tree.
 
-## Local profile storage
+## Local profile storage and transfer
 
 Boot profiles are JSON documents in:
 
     %APPDATA%\rEFIndBuilder\Profiles
 
 The JSON repository validates every profile before writing and uses a temporary file followed by an atomic move so an interrupted save does not leave a partially written profile at its final path.
+
+The profile panel supports:
+- Create, load, edit and save.
+- Duplicate the current editor settings as a new GUID.
+- Delete a selected local profile after a confirmation prompt.
+- Export the current validated editor settings to JSON.
+- Import JSON up to 1 MB; invalid data is rejected and a fresh local GUID/timestamp is assigned to avoid overwriting an existing profile.
+
+Imported and exported profiles are plain JSON and are not synchronized automatically.
 
 ## Configuration generation
 
@@ -68,4 +77,4 @@ The EFI signatures remain not verified. The ZIP is not an installer. It creates 
 
 ## Current MVP scope
 
-The dashboard performs read-only hardware discovery. The profile editor manages local settings. The staging exporter produces a reproducible file archive. Secure Boot signing/trust validation, device compatibility testing and any disk/firmware installation operation remain separate milestones.
+The dashboard performs read-only hardware discovery. The profile editor manages and transfers local settings. The staging exporter produces a reproducible file archive. Secure Boot signing/trust validation, device compatibility testing and any disk/firmware installation operation remain separate milestones.
