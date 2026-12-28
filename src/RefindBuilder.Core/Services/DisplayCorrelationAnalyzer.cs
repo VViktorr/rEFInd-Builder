@@ -9,6 +9,9 @@ public sealed record DisplayCorrelationItem(
     string? WindowsConnectionType,
     int? EdidWidth,
     int? EdidHeight,
+    int? UefiPathId,
+    bool GopHandleMatched,
+    bool GopAdvertisesUhd,
     string Evidence);
 
 public sealed record DisplayCorrelationResult(
@@ -67,9 +70,19 @@ public sealed class DisplayCorrelationAnalyzer
             var detailedTiming = observations
                 .Skip(index + 1)
                 .Take(nextEdidIndex - index - 1)
-                .Where(item => item.Event.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase))
+                .Where(item => item.Event.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase) &&
+                    (edid.PathId is null || item.PathId is null || item.PathId == edid.PathId))
                 .OrderByDescending(item => (long)item.Value1 * item.Value2)
                 .FirstOrDefault();
+            var gopHandleMatched = edid.PathId is int edidPath &&
+                observations.Any(item =>
+                    item.PathId == edidPath &&
+                    item.Event.StartsWith("GOP handle/primary/separate", StringComparison.OrdinalIgnoreCase));
+            var gopAdvertisesUhd = edid.PathId is int pathId &&
+                observations.Any(item =>
+                    item.PathId == pathId &&
+                    item.Event.StartsWith("GOP index/mask FHD UW UHD/format", StringComparison.OrdinalIgnoreCase) &&
+                    (item.Value2 & 4) != 0);
 
             var manufacturer = DecodeManufacturer(edid.Value1);
             var productCode = edid.Value2.ToString("X4", CultureInfo.InvariantCulture);
@@ -87,6 +100,9 @@ public sealed class DisplayCorrelationAnalyzer
                 match?.ConnectionType,
                 detailedTiming is null ? null : detailedTiming.Value1,
                 detailedTiming is null ? null : detailedTiming.Value2,
+                edid.PathId,
+                gopHandleMatched,
+                gopAdvertisesUhd,
                 match is null
                     ? "EDID z UEFI może pochodzić z TV, amplitunera, przejściówki, KVM lub urządzenia niedostępnego w bieżącej sesji Windows."
                     : $"Dopasowano po identyfikatorze producenta i produktu; Windows DeviceId: {match.DeviceId ?? "brak"}."));
@@ -106,8 +122,8 @@ public sealed class DisplayCorrelationAnalyzer
             !item.WindowsMatch.StartsWith("Brak dokładnego", StringComparison.OrdinalIgnoreCase));
         var matchedDisplayPort = matches.Where(item => string.Equals(item.WindowsConnectionType, "DisplayPort", StringComparison.OrdinalIgnoreCase)).ToArray();
         var matchedHdmi = matches.Where(item => string.Equals(item.WindowsConnectionType, "HDMI", StringComparison.OrdinalIgnoreCase)).ToArray();
-        var patriotMonitorMatched = matchedDisplayPort.Any(item => item.UefiIdentity == "GSM:7715");
-        var patriotTelevisionMatched = matchedHdmi.Any(item => item.UefiIdentity == "GSM:C0A0");
+        var patriotMonitorMatched = matchedDisplayPort.Any(item => item.UefiIdentity == "GSM:7715" && item.GopHandleMatched);
+        var patriotTelevisionMatched = matchedHdmi.Any(item => item.UefiIdentity == "GSM:C0A0" && item.GopHandleMatched);
         var canRecommendAutoSwitch = patriotMonitorMatched && patriotTelevisionMatched;
         var patriotTelevisionEdid = matchedHdmi.FirstOrDefault(item => item.UefiIdentity == "GSM:C0A0" && item.EdidWidth.HasValue && item.EdidHeight.HasValue)
             ?? matchedHdmi.FirstOrDefault(item => item.UefiIdentity == "GSM:C0A0");
@@ -116,11 +132,9 @@ public sealed class DisplayCorrelationAnalyzer
             patriotTelevisionEdid.EdidHeight is int televisionHeight && televisionHeight >= 2160;
         var televisionHasDetailedTiming =
             patriotTelevisionEdid?.EdidWidth is not null && patriotTelevisionEdid.EdidHeight is not null;
-        bool? televisionUhdRecommendation = televisionHasUhdTiming
-            ? true
-            : televisionHasDetailedTiming
-                ? false
-                : null;
+        bool? televisionUhdRecommendation = patriotTelevisionEdid?.UefiPathId is not null && televisionHasDetailedTiming
+            ? televisionHasUhdTiming && patriotTelevisionEdid.GopAdvertisesUhd
+            : null;
 
         var recommendations = new List<string>();
         if (windowsDisplays.Length > 1 && edidEvents.Length == 0)
