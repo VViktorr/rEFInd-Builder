@@ -48,6 +48,8 @@ jobs:
             "CREDITS.txt",
             "README.txt",
             "icons\boot_win.png",
+            "fonts\liberation-mono-regular-14.png",
+            "banners\refind_banner.png",
             "themes\snowy\refind-snowy.conf",
             "themes\snowy\snowy\banner-snowy.png"
           )
