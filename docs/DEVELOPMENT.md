@@ -54,7 +54,7 @@ The profile panel supports:
 - Create, load, edit and save.
 - Duplicate the current editor settings as a new GUID.
 - Delete a selected local profile after a confirmation prompt.
-- Export the current validated editor settings to JSON.
+- Export the selected saved profile to JSON; unsaved changes should be saved first.
 - Import JSON up to 1 MB; invalid data is rejected and a fresh local GUID/timestamp is assigned to avoid overwriting an existing profile.
 
 Imported and exported profiles are plain JSON and are not synchronized automatically.
