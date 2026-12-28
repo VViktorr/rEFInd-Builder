@@ -12,12 +12,15 @@
 - [x] CPU identification and USB VID/PID extraction for enumerated USB PnP devices
 - [ ] Editable/manual hardware selection
 - [x] Core unit tests for profile and firmware preflight validation
-- [ ] Verified build and test workflow after the latest hardware inventory changes
+- [ ] Verify all tests after profile/config implementation
 
 ## MVP 0.2 — profile and configuration
 
-- [ ] Save, load, clone and validate hardware profiles
-- [ ] Generate rEFInd configuration from a profile
+- [x] Save, load and edit hardware/boot profiles locally
+- [x] Generate rEFInd configuration preview from a validated profile
+- [x] Export standalone refind.conf with a user-selected path
+- [ ] Add profile import/export and duplicate/delete workflows
+- [ ] Add more rEFInd settings with typed validation
 - [ ] Integrate pinned upstream rEFInd source as a separate component
 - [ ] Controller database and UEFI capability matrix
 - [ ] GOP/EDID diagnostics beyond Windows inventory
