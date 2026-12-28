@@ -173,6 +173,10 @@ public sealed class UefiDiagnosticReportParser
             findings.Add(new("INFO", "Dostępny jest raport grafiki UEFI",
                 "Archiwum zawiera raport GOP/EDID/ACPI, ale nie zawiera zdarzeń testu kontrolera.",
                 "Uruchom w rEFInd Patriot 6.3 test pada i eksportuj log ponownie, aby diagnozować kontroler."));
+        else if (events.Length == 0)
+            findings.Add(new("OSTRZEŻENIE", "Brak danych z testu kontrolera",
+                "Archiwum nie zawiera rozpoznawalnych zdarzeń Patriot 6.3. Nie można ocenić sterownika ani protokołu.",
+                "W rEFInd otwórz F9 → Testy i diagnostyka → Test pada i lewego analogu. Włącz log pada (L), zapisz ustawienia (S), wykonaj próbę, a w Windows wyeksportuj logi opcją 8."));
 
         return new UefiDiagnosticReport(
             sourceFile,
