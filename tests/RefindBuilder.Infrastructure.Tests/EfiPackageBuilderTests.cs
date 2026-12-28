@@ -22,6 +22,7 @@ public sealed class EfiPackageBuilderTests
             var efiPath = Path.Combine(root, "refind_x64.efi");
             var outputPath = Path.Combine(root, "rEFInd-profile.zip");
             CreateMinimalEfiImage(efiPath);
+            CreateArtifactProvenance(root, efiPath);
 
             var validator = new BootProfileValidator();
             var builder = new EfiPackageBuilder(new RefindConfigGenerator(validator));
@@ -49,6 +50,8 @@ public sealed class EfiPackageBuilderTests
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/vars/README.txt");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/package-manifest.json");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/SHA256SUMS.txt");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/provenance/build-info.txt");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/provenance/SHA256SUMS.txt");
             Assert.DoesNotContain(archive.Entries, entry => entry.FullName.EndsWith("/BOOTX64.EFI", StringComparison.OrdinalIgnoreCase));
 
             var configEntry = archive.GetEntry("rEFInd-Builder-Package/EFI/refind/refind.conf")!;
@@ -121,6 +124,28 @@ public sealed class EfiPackageBuilderTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static void CreateArtifactProvenance(string directory, string efiPath)
+    {
+        var sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(efiPath))).ToLowerInvariant();
+        var buildInfo = string.Join("\n", new[]
+        {
+            "artifact=refind_x64.efi",
+            "signed=false",
+            "installed=false",
+            $"upstream_commit={UpstreamCommit}",
+            $"builder_commit={new string('c', 40)}",
+            "architecture=x86_64",
+            $"sha256={sha256}",
+            "toolchain=test",
+            "gnu_efi=test"
+        }) + "\n";
+
+        File.WriteAllText(Path.Combine(directory, "build-info.txt"), buildInfo);
+        File.WriteAllText(
+            Path.Combine(directory, "SHA256SUMS.txt"),
+            $"{sha256}  artifacts/refind_x64.efi\n");
     }
 
     private static string CreateAssets(string root)
