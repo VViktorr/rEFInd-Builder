@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using RefindBuilder.App.Commands;
+using RefindBuilder.App.Services;
 using RefindBuilder.Core.Models;
 using RefindBuilder.Core.Services;
 
@@ -10,9 +12,14 @@ namespace RefindBuilder.App.ViewModels;
 public sealed class DashboardViewModel : INotifyPropertyChanged
 {
     private readonly IHardwareProbe _hardwareProbe;
-    private readonly PreflightValidator _validator;
+    private readonly PreflightValidator _preflightValidator;
+    private readonly IProfileRepository _profileRepository;
+    private readonly BootProfileValidator _profileValidator;
+    private readonly RefindConfigGenerator _configGenerator;
+    private readonly ITextFileExportDialog _fileExportDialog;
 
     private bool _isScanning;
+    private bool _isProfileBusy;
     private string _statusText = "Gotowy do skanowania";
     private string _hostSummary = "Nie wykryto";
     private string _cpuSummary = "Nie wykryto";
@@ -25,18 +32,57 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _lastScanSummary = "Skanowanie nie było jeszcze uruchomione";
     private string _compatibilitySummary = "Wymagane skanowanie";
 
-    public DashboardViewModel(IHardwareProbe hardwareProbe, PreflightValidator validator)
+    private string _profileName = "Default profile";
+    private string _timeoutSecondsText = "0";
+    private string _themeId = "default";
+    private string _defaultSelection = string.Empty;
+    private string _profileNotes = string.Empty;
+    private bool _showToolsMenu = true;
+    private bool _scanInternal = true;
+    private bool _scanExternal = true;
+    private bool _scanOptical = true;
+    private BootProfile? _selectedProfile;
+    private string _generatedConfigText = string.Empty;
+    private string _profileStatusText = "Profil domyślny — timeout 0 oznacza oczekiwanie na wybór użytkownika.";
+
+    public DashboardViewModel(
+        IHardwareProbe hardwareProbe,
+        PreflightValidator preflightValidator,
+        IProfileRepository profileRepository,
+        BootProfileValidator profileValidator,
+        RefindConfigGenerator configGenerator,
+        ITextFileExportDialog fileExportDialog)
     {
-        _hardwareProbe = hardwareProbe;
-        _validator = validator;
+        _hardwareProbe = hardwareProbe ?? throw new ArgumentNullException(nameof(hardwareProbe));
+        _preflightValidator = preflightValidator ?? throw new ArgumentNullException(nameof(preflightValidator));
+        _profileRepository = profileRepository ?? throw new ArgumentNullException(nameof(profileRepository));
+        _profileValidator = profileValidator ?? throw new ArgumentNullException(nameof(profileValidator));
+        _configGenerator = configGenerator ?? throw new ArgumentNullException(nameof(configGenerator));
+        _fileExportDialog = fileExportDialog ?? throw new ArgumentNullException(nameof(fileExportDialog));
+
         ScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsScanning);
+        LoadProfilesCommand = new AsyncRelayCommand(LoadProfilesAsync, () => !IsProfileBusy);
+        SaveProfileCommand = new AsyncRelayCommand(SaveProfileAsync, () => !IsProfileBusy);
+        ApplySelectedProfileCommand = new RelayCommand(ApplySelectedProfile, () => SelectedProfile is not null);
+        GenerateConfigCommand = new RelayCommand(GenerateConfig, () => !IsProfileBusy);
+        ExportConfigCommand = new RelayCommand(ExportGeneratedConfig, () =>
+            !IsProfileBusy && !string.IsNullOrWhiteSpace(GeneratedConfigText));
+
+        ApplyProfileToEditor(BootProfile.CreateDefault());
+        GenerateConfig();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public AsyncRelayCommand ScanCommand { get; }
+    public AsyncRelayCommand LoadProfilesCommand { get; }
+    public AsyncRelayCommand SaveProfileCommand { get; }
+    public RelayCommand ApplySelectedProfileCommand { get; }
+    public RelayCommand GenerateConfigCommand { get; }
+    public RelayCommand ExportConfigCommand { get; }
 
     public ObservableCollection<CompatibilityIssueItem> Issues { get; } = [];
+    public ObservableCollection<BootProfile> Profiles { get; } = [];
 
     public bool IsScanning
     {
@@ -46,6 +92,21 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             if (SetProperty(ref _isScanning, value))
             {
                 ScanCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsProfileBusy
+    {
+        get => _isProfileBusy;
+        private set
+        {
+            if (SetProperty(ref _isProfileBusy, value))
+            {
+                LoadProfilesCommand.NotifyCanExecuteChanged();
+                SaveProfileCommand.NotifyCanExecuteChanged();
+                GenerateConfigCommand.NotifyCanExecuteChanged();
+                ExportConfigCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -62,6 +123,46 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public string LastScanSummary { get => _lastScanSummary; private set => SetProperty(ref _lastScanSummary, value); }
     public string CompatibilitySummary { get => _compatibilitySummary; private set => SetProperty(ref _compatibilitySummary, value); }
 
+    public string ProfileName { get => _profileName; set => SetProperty(ref _profileName, value); }
+    public string TimeoutSecondsText { get => _timeoutSecondsText; set => SetProperty(ref _timeoutSecondsText, value); }
+    public string ThemeId { get => _themeId; set => SetProperty(ref _themeId, value); }
+    public string DefaultSelection { get => _defaultSelection; set => SetProperty(ref _defaultSelection, value); }
+    public string ProfileNotes { get => _profileNotes; set => SetProperty(ref _profileNotes, value); }
+    public bool ShowToolsMenu { get => _showToolsMenu; set => SetProperty(ref _showToolsMenu, value); }
+    public bool ScanInternal { get => _scanInternal; set => SetProperty(ref _scanInternal, value); }
+    public bool ScanExternal { get => _scanExternal; set => SetProperty(ref _scanExternal, value); }
+    public bool ScanOptical { get => _scanOptical; set => SetProperty(ref _scanOptical, value); }
+
+    public BootProfile? SelectedProfile
+    {
+        get => _selectedProfile;
+        set
+        {
+            if (SetProperty(ref _selectedProfile, value))
+            {
+                ApplySelectedProfileCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public string GeneratedConfigText
+    {
+        get => _generatedConfigText;
+        private set
+        {
+            if (SetProperty(ref _generatedConfigText, value))
+            {
+                ExportConfigCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public string ProfileStatusText
+    {
+        get => _profileStatusText;
+        private set => SetProperty(ref _profileStatusText, value);
+    }
+
     private async Task ScanAsync()
     {
         IsScanning = true;
@@ -70,7 +171,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         try
         {
             var snapshot = await _hardwareProbe.CaptureAsync();
-            var assessment = _validator.Assess(snapshot);
+            var assessment = _preflightValidator.Assess(snapshot);
 
             HostSummary = $"{snapshot.Host.ComputerName} • {snapshot.Host.OperatingSystem} • {snapshot.Host.Architecture}";
             CpuSummary = snapshot.Cpu.PhysicalCores is int cores && snapshot.Cpu.LogicalProcessors is int threads
@@ -100,7 +201,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
             ControllerSummary = snapshot.Controllers.Count == 0
                 ? "Nie wykryto znanego kontrolera"
-                : string.Join(Environment.NewLine, snapshot.Controllers.Select(item => $"{item.Name} ({item.ConnectionType}) — UEFI: niezweryfikowane"));
+                : string.Join(Environment.NewLine, snapshot.Controllers.Select(item =>
+                    $"{item.Name} ({item.ConnectionType}) — UEFI: niezweryfikowane"));
 
             UsbSummary = snapshot.UsbDevices.Count == 0
                 ? "Nie wykryto urządzeń USB"
@@ -144,6 +246,165 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         finally
         {
             IsScanning = false;
+        }
+    }
+
+    private async Task LoadProfilesAsync()
+    {
+        IsProfileBusy = true;
+        try
+        {
+            await RefreshProfilesAsync();
+            ProfileStatusText = Profiles.Count == 0
+                ? "Brak zapisanych profili. Bieżące ustawienia możesz zapisać jako nowy profil."
+                : $"Wczytano {Profiles.Count} zapisanych profili.";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się wczytać profili: {exception.Message}";
+        }
+        finally
+        {
+            IsProfileBusy = false;
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        IsProfileBusy = true;
+        try
+        {
+            if (!TryBuildProfile(out var profile, out var error))
+            {
+                ProfileStatusText = error;
+                return;
+            }
+
+            await _profileRepository.SaveAsync(profile);
+            await RefreshProfilesAsync(profile.Id);
+            ProfileStatusText = $"Zapisano profil „{profile.Name}” lokalnie.";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się zapisać profilu: {exception.Message}";
+        }
+        finally
+        {
+            IsProfileBusy = false;
+        }
+    }
+
+    private async Task RefreshProfilesAsync(Guid? selectedId = null)
+    {
+        var profiles = await _profileRepository.GetAllAsync();
+        Profiles.Clear();
+        foreach (var profile in profiles)
+        {
+            Profiles.Add(profile);
+        }
+
+        SelectedProfile = selectedId is Guid id
+            ? Profiles.FirstOrDefault(profile => profile.Id == id)
+            : Profiles.FirstOrDefault();
+    }
+
+    private void ApplySelectedProfile()
+    {
+        if (SelectedProfile is null)
+        {
+            return;
+        }
+
+        ApplyProfileToEditor(SelectedProfile);
+        GenerateConfig();
+        ProfileStatusText = $"Załadowano ustawienia profilu „{SelectedProfile.Name}” do edytora.";
+    }
+
+    private void ApplyProfileToEditor(BootProfile profile)
+    {
+        ProfileName = profile.Name;
+        TimeoutSecondsText = profile.TimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+        ThemeId = profile.ThemeId;
+        DefaultSelection = profile.DefaultSelection;
+        ProfileNotes = profile.Notes;
+        ShowToolsMenu = profile.ShowToolsMenu;
+        ScanInternal = profile.ScanInternal;
+        ScanExternal = profile.ScanExternal;
+        ScanOptical = profile.ScanOptical;
+    }
+
+    private bool TryBuildProfile(out BootProfile profile, out string error)
+    {
+        profile = BootProfile.CreateDefault();
+        error = string.Empty;
+
+        if (!int.TryParse(TimeoutSecondsText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timeout))
+        {
+            error = "Timeout musi być liczbą całkowitą od 0 do 60.";
+            return false;
+        }
+
+        profile = new BootProfile(
+            SelectedProfile?.Id ?? Guid.NewGuid(),
+            ProfileName.Trim(),
+            SelectedProfile?.CreatedAtUtc ?? DateTimeOffset.UtcNow,
+            timeout,
+            ShowToolsMenu,
+            ThemeId.Trim(),
+            ProfileNotes,
+            DefaultSelection.Trim(),
+            ScanInternal,
+            ScanExternal,
+            ScanOptical);
+
+        var validation = _profileValidator.Validate(profile);
+        if (!validation.IsValid)
+        {
+            error = string.Join(" ", validation.Issues.Select(issue => issue.Message));
+            return false;
+        }
+
+        return true;
+    }
+
+    private void GenerateConfig()
+    {
+        if (!TryBuildProfile(out var profile, out var error))
+        {
+            GeneratedConfigText = string.Empty;
+            ProfileStatusText = error;
+            return;
+        }
+
+        try
+        {
+            GeneratedConfigText = _configGenerator.Generate(profile);
+            ProfileStatusText = "Podgląd refind.conf wygenerowany. Plik nie został jeszcze nigdzie zapisany.";
+        }
+        catch (Exception exception)
+        {
+            GeneratedConfigText = string.Empty;
+            ProfileStatusText = $"Nie udało się wygenerować konfiguracji: {exception.Message}";
+        }
+    }
+
+    private void ExportGeneratedConfig()
+    {
+        if (string.IsNullOrWhiteSpace(GeneratedConfigText))
+        {
+            return;
+        }
+
+        try
+        {
+            var saved = _fileExportDialog.SaveTextFile("refind.conf", GeneratedConfigText);
+            ProfileStatusText = saved
+                ? "Wyeksportowano refind.conf. To sam plik konfiguracyjny — nie jest to gotowy pakiet EFI."
+                : "Eksport anulowano.";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się zapisać refind.conf: {exception.Message}";
         }
     }
 
