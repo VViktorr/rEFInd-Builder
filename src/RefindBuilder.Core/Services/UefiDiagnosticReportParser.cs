@@ -7,6 +7,8 @@ namespace RefindBuilder.Core.Services;
 
 public sealed record UefiDiagnosticFinding(string Severity, string Title, string Detail, string Recommendation);
 
+public sealed record UefiControllerModeResult(int Mode, int Reads, int ValidPackets, int Timeouts, int Errors, int UnknownPackets, int IdleReads, int DroppedSamples, bool Async, bool? AsyncStarted);
+
 public sealed record UefiDiagnosticReport(
     string SourceFile,
     string FirmwareLog,
@@ -22,6 +24,8 @@ public sealed record UefiDiagnosticReport(
     int? DroppedPacketCount,
     bool? AsyncStarted,
     string? ActiveMode,
+    string? RecommendedControllerMode,
+    IReadOnlyList<UefiControllerModeResult> ModeResults,
     IReadOnlyList<UefiDiagnosticFinding> Findings,
     IReadOnlyList<string> Evidence)
 {
@@ -75,6 +79,14 @@ public sealed class UefiDiagnosticReportParser
 
         var findings = new List<UefiDiagnosticFinding>();
         var evidence = new List<string>();
+        var modeResults = ParseModeResults(events);
+        var recommendedMode = modeResults
+            .Where(item => item.ValidPackets > 0)
+            .OrderBy(item => item.Errors + item.DroppedSamples + item.UnknownPackets)
+            .ThenByDescending(item => item.ValidPackets)
+            .ThenBy(item => item.Async)
+            .Select(item => $"F{item.Mode}")
+            .FirstOrDefault();
         var init = events.LastOrDefault(item => item.Name.StartsWith("xpad ", StringComparison.OrdinalIgnoreCase));
         var mode = events.LastOrDefault(item => item.Name == "mode/reads/valid");
         var counters = events.LastOrDefault(item => item.Name == "timeouts/errors/changes");
@@ -162,6 +174,13 @@ public sealed class UefiDiagnosticReportParser
             findings.Add(new("INFO", "Rozpoznano format raportu XInput",
                 "Log potwierdza odebranie pakietu o oczekiwanym rozmiarze i endpointzie.",
                 "Sprawdź jeszcze mapowanie przycisków i osi w ekranie testu pada. Sam poprawny pakiet nie potwierdza wszystkich funkcji."));
+        if (recommendedMode is not null)
+        {
+            var selected = modeResults.First(item => $"F{item.Mode}" == recommendedMode);
+            findings.Add(new("INFO", $"Najlepszy przetestowany tryb odczytu: {recommendedMode}",
+                $"Poprawne pakiety={selected.ValidPackets}, błędy={selected.Errors}, utracone próbki={selected.DroppedSamples}, tryb={(selected.Async ? "asynchroniczny" : "synchroniczny")}.",
+                "Ustaw ten tryb jako pierwszy profil testowy, a następnie potwierdź przyciski i analog ręcznie. To rekomendacja dla tej sesji UEFI, nie uniwersalny sterownik."));
+        }
         if (graphicsLog.Contains("SUMMARY", StringComparison.OrdinalIgnoreCase))
         {
             var summary = graphicsLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
@@ -193,8 +212,46 @@ public sealed class UefiDiagnosticReportParser
             losses is null ? null : ToInt(losses.C),
             asyncStart is null ? null : asyncStart.A == 0,
             mode is null ? null : $"F{mode.A}",
+            recommendedMode,
+            modeResults,
             findings,
             evidence);
+    }
+
+    private static IReadOnlyList<UefiControllerModeResult> ParseModeResults(IReadOnlyList<TraceEvent> events)
+    {
+        var results = new List<UefiControllerModeResult>();
+        for (var start = 0; start < events.Count; start++)
+        {
+            if (events[start].Name != "mode/auto/wait-ms")
+                continue;
+
+            var end = start + 1;
+            while (end < events.Count && events[end].Name != "mode/auto/wait-ms")
+                end++;
+
+            var session = events.Skip(start + 1).Take(end - start - 1).ToArray();
+            var stats = session.LastOrDefault(item => item.Name == "mode/reads/valid");
+            if (stats is null)
+                continue;
+
+            var counters = session.LastOrDefault(item => item.Name == "timeouts/errors/changes");
+            var losses = session.LastOrDefault(item => item.Name == "unknown/idle/dropped");
+            var asyncStart = session.LastOrDefault(item => item.Name.StartsWith("async start", StringComparison.OrdinalIgnoreCase));
+            results.Add(new UefiControllerModeResult(
+                ToInt(events[start].A),
+                ToInt(stats.B),
+                ToInt(stats.C),
+                counters is null ? 0 : ToInt(counters.A),
+                counters is null ? 0 : ToInt(counters.B),
+                losses is null ? 0 : ToInt(losses.A),
+                losses is null ? 0 : ToInt(losses.B),
+                losses is null ? 0 : ToInt(losses.C),
+                events[start].A >= 5,
+                asyncStart is null ? null : asyncStart.A == 0));
+        }
+
+        return results;
     }
 
     private static string? ReadEntry(IEnumerable<ZipArchiveEntry> entries, string fileName)
