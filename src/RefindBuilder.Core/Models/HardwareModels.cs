@@ -45,7 +45,12 @@ public sealed record GraphicsAdapterInfo(
 public sealed record DisplayInfo(
     string Name,
     string? DeviceId,
-    bool IsConnected);
+    bool IsConnected,
+    string? Manufacturer = null,
+    string? ProductCode = null,
+    string? SerialNumber = null,
+    string? ConnectionType = null,
+    bool? IsActive = null);
 
 public sealed record UsbDeviceInfo(
     string Name,
