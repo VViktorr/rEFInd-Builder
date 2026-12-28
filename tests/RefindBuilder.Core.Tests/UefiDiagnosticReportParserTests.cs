@@ -86,6 +86,29 @@ public sealed class UefiDiagnosticReportParserTests
     }
 
     [Fact]
+    public void ParsesNativePatriotGopInventoryAndEdidFormat()
+    {
+        const string graphics = """
+            === Patriot 6.3 2026-12-28 12:00:00 profile=1 ===
+            GOP path=7 primary=1 separate=0 current=2560x1080 modes=4
+              mode 0 1920x1080 stride=1920
+              mode 1 2560x1080 stride=2560
+              mode 2 3840x2160 stride=3840
+            EDID path=7 kind=0 vendor=1e6d product=c0a0 blocks=1 digital=1
+                DTD 1920x1080 clock10kHz=14850
+                DTD 3840x2160 clock10kHz=29700
+            SUMMARY GOP=1 EDIDactive=1 discovered=1 ADRnodes=0 multiADR=0 onGOP=0 separateTarget=0 partial=0
+            """;
+
+        var report = _parser.ParseText("Patriot-log-test.zip", string.Empty, graphics);
+
+        Assert.Contains(report.DisplayObservations, item => item.Event == "GOP handle/primary/separate" && item.Value3 == 0);
+        Assert.Contains(report.DisplayObservations, item => item.Event == "EDID vendor/product/bytes" && item.Value1 == 0x1E6D && item.Value2 == 0xC0A0);
+        Assert.Contains(report.DisplayObservations, item => item.Event == "GOP index/mask FHD UW UHD/format" && (item.Value2 & 4) != 0);
+        Assert.Contains(report.DisplayObservations, item => item.Event == "EDID DTD width/height" && item.Value1 == 3840 && item.Value2 == 2160);
+    }
+
+    [Fact]
     public void PrefersStableSynchronousModeWhenAsyncHasDroppedSamples()
     {
         const string log = """
