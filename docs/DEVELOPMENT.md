@@ -28,14 +28,15 @@ The WPF application and Windows infrastructure test project target Windows. The 
 
 The canonical source is pinned in third_party/refind. The gitlink commit and third_party/refind.lock.json must always agree. Windows CI checks the actual submodule HEAD against that lock.
 
-The separate Linux workflow uses the upstream GNU-EFI build target to produce refind_x64.efi. It validates that the output is a PE32+ x86-64 EFI application with an SBAT section and uploads:
-- refind_x64.efi
-- SHA256SUMS.txt
-- build-info.txt with upstream SHA and toolchain details
+The separate Linux workflow uses the upstream GNU-EFI targets to produce:
+- refind_x64.efi — PE32+ x86-64 EFI Application
+- drivers_x64/*_x64.efi — x86-64 EFI Boot Service Drivers for supported filesystems
+- fonts/ and banners/ — upstream visual resources
+- SHA256SUMS.txt and build-info.txt — hashes, upstream/builder commits and toolchain details
 
-Download and extract all three files into the same folder. The WPF package builder requires the matching build-info.txt and SHA256SUMS.txt next to refind_x64.efi, checks the reported hashes and source lock, and rejects a different or mismatched binary. This metadata check is useful for reproducibility but is not a cryptographic attestation or signature verification.
+Download and extract the whole artifact into one folder. Do not separate the EFI binary, metadata and drivers. The WPF package builder requires matching build-info.txt and SHA256SUMS.txt next to refind_x64.efi and the drivers_x64/ directory. It checks the main EFI image, each driver hash, driver count and upstream lock before staging the package.
 
-The output EFI artifact is unsigned. Do not copy it to a live ESP simply because CI compiled it successfully.
+The output EFI files are unsigned. The presence of PE headers and SBAT sections does not make them trusted by Secure Boot or prove hardware compatibility.
 
 Do not advance the upstream pin simply by following master. Review the upstream commit, update the gitlink and lock file together, and keep the change in its own commit.
 
@@ -55,14 +56,15 @@ The Core project validates a BootProfile before generating refind.conf. The appl
 
 ## Offline ZIP staging
 
-The package builder accepts only the matching unsigned x64 CI artifact files. It verifies the PE32+ x86-64 EFI application format, the EFI Application subsystem, upstream lock and SHA-256 metadata, then stages:
+The package builder accepts only the matching unsigned x64 CI artifact. It verifies the PE32+ x86-64 application, x64 EFI Boot Service Drivers, driver hashes/count, upstream lock and SHA-256 metadata, then stages:
 - EFI/refind/refind_x64.efi and generated refind.conf
-- Upstream icons and their license notices
-- An optional selected upstream theme
+- Upstream icons, fonts and banners
+- x64 filesystem drivers and their license notices
+- An optional supported upstream theme (default or Snowy)
 - vars/ with a note that rEFInd-specific runtime state requires a writable filesystem
-- A package manifest and SHA256SUMS.txt
+- A package manifest, provenance copies and SHA256SUMS.txt
 
-The EFI signature status remains not verified. The ZIP is not an installer. It creates no NVRAM entry and performs no USB/ESP writes.
+The EFI signatures remain not verified. The ZIP is not an installer. It creates no NVRAM entry and performs no USB/ESP writes.
 
 ## Current MVP scope
 
