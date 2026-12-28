@@ -321,10 +321,10 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Diagnostyka po uruchomieniu rEFInd" FontSize="16" FontWeight="Bold"/>
-                                <TextBlock Text="Zaimportuj ZIP z Patriot 6.3. Builder przeanalizuje próby USB/XInput i podpowie następny test."
+                                <TextBlock Text="Builder sam szuka najnowszego Patriot-log-*.zip na Pulpicie i w Pobranych; jeśli go nie znajdzie, otworzy wybór pliku. Następnie porówna próby USB/XInput i ekrany z ostatnim skanem Windows."
                                            Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,5,12,0"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Content="Importuj logi UEFI" Command="{Binding ImportUefiDiagnosticsCommand}"
+                            <Button Grid.Column="1" Content="Znajdź raport UEFI" Command="{Binding ImportUefiDiagnosticsCommand}"
                                     VerticalAlignment="Center" Padding="14,9"/>
                         </Grid>
                         <TextBlock Text="{Binding DiagnosticSummary}" FontWeight="SemiBold" Margin="0,13,0,0" TextWrapping="Wrap"/>
