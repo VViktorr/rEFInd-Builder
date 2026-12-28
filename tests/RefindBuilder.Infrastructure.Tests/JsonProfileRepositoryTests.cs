@@ -63,7 +63,8 @@ public sealed class JsonProfileRepositoryTests
                 ScanInternal = true,
                 ScanExternal = false,
                 ScanOptical = true,
-                Notes = "Export and import test."
+                Notes = "Export and import test.",
+                SelectedControllerName = "8BitDo Ultimate 2C"
             };
 
             var exportPath = Path.Combine(root, "portable-profile.json");
@@ -82,12 +83,26 @@ public sealed class JsonProfileRepositoryTests
             Assert.Equal(sourceProfile.ScanExternal, imported.ScanExternal);
             Assert.Equal(sourceProfile.ScanOptical, imported.ScanOptical);
             Assert.Equal(sourceProfile.Notes, imported.Notes);
+            Assert.Equal(sourceProfile.SelectedControllerName, imported.SelectedControllerName);
             Assert.Equal(imported.Id, Assert.Single(await targetRepository.GetAllAsync()).Id);
         }
         finally
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Fact]
+    public void LegacyProfileJsonWithoutControllerSelection_UsesEmptyDefault()
+    {
+        var profile = BootProfile.CreateDefault("Legacy profile");
+        var json = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(profile))!.AsObject();
+        json.Remove(nameof(BootProfile.SelectedControllerName));
+
+        var loaded = JsonSerializer.Deserialize<BootProfile>(json.ToJsonString());
+
+        Assert.NotNull(loaded);
+        Assert.Equal(string.Empty, loaded.SelectedControllerName);
     }
 
     [Fact]
