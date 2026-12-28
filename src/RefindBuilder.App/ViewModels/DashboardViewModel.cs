@@ -415,9 +415,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     private async Task DuplicateProfileAsync()
     {
-        if (!TryBuildProfile(out var sourceProfile, out var error))
+        var sourceProfile = SelectedProfile;
+        if (sourceProfile is null)
         {
-            ProfileStatusText = error;
             return;
         }
 
@@ -441,7 +441,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             await _profileRepository.SaveAsync(duplicate);
             await RefreshProfilesAsync(duplicate.Id);
             ApplyProfileToEditor(duplicate);
-            ProfileStatusText = $"Utworzono kopię profilu „{duplicate.Name}”. Oryginał pozostał bez zmian.";
+            ProfileStatusText = $"Utworzono kopię zapisanego profilu „{duplicate.Name}”. Oryginał pozostał bez zmian.";
         }
         catch (Exception exception)
         {
@@ -518,9 +518,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     private async Task ExportProfileAsync()
     {
-        if (!TryBuildProfile(out var profile, out var error))
+        var profile = SelectedProfile;
+        if (profile is null)
         {
-            ProfileStatusText = error;
             return;
         }
 
@@ -541,7 +541,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         try
         {
             await _profileRepository.ExportAsync(profile, destinationPath);
-            ProfileStatusText = $"Wyeksportowano profil do pliku JSON: {destinationPath}";
+            ProfileStatusText = $"Wyeksportowano zapisany profil „{profile.Name}” do pliku JSON: {destinationPath}";
         }
         catch (Exception exception)
         {
