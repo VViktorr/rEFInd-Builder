@@ -23,7 +23,7 @@ Implemented in this branch:
 Not implemented yet:
 - English/localization and light theme.
 - Manual hardware selection and broader device-class inventory.
-- Controller database and experimentally verified UEFI input compatibility matrix.
+- Controller database and experimentally verified UEFI input compatibility matrix (the core now includes VID/PID matching with explicit evidence levels; Windows detection or USB identity alone never marks UEFI support as confirmed).
 - Secure Boot signing and trust-chain verification.
 - USB writing, ESP installation, backup/restore or firmware-variable management.
 
