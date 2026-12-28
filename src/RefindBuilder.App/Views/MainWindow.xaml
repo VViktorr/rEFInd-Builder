@@ -286,6 +286,7 @@
                                     VerticalAlignment="Center" Padding="14,9"/>
                         </Grid>
                         <TextBlock Text="{Binding DiagnosticSummary}" FontWeight="SemiBold" Margin="0,13,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding DiagnosticRecommendedMode}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding DiagnosticSource}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,4,0,10"/>
                         <ItemsControl ItemsSource="{Binding DiagnosticFindings}">
                             <ItemsControl.ItemTemplate>
