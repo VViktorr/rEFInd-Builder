@@ -44,15 +44,6 @@ public sealed class RefindConfigGenerator
         builder.AppendLine("# This does not control Secure Boot keys or firmware BootOrder.");
         builder.AppendLine("use_nvram false");
 
-        if (!string.Equals(profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
-        {
-            builder.AppendLine();
-            var themeConfig = string.Equals(profile.ThemeId, "snowy", StringComparison.OrdinalIgnoreCase)
-                ? "refind-snowy.conf"
-                : $"themes/{profile.ThemeId}/theme.conf";
-            builder.AppendLine($"include {themeConfig}");
-        }
-
         builder.AppendLine();
         builder.AppendLine($"scanfor {string.Join(",", scanTargets)}");
 
@@ -71,6 +62,15 @@ public sealed class RefindConfigGenerator
             builder.AppendLine();
             builder.AppendLine("# Optional default target. A positive timeout can boot it automatically.");
             builder.AppendLine($"default_selection \"{profile.DefaultSelection}\"");
+        }
+
+        if (!string.Equals(profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.AppendLine();
+            var themeConfig = string.Equals(profile.ThemeId, "snowy", StringComparison.OrdinalIgnoreCase)
+                ? "refind-snowy.conf"
+                : $"themes/{profile.ThemeId}/theme.conf";
+            builder.AppendLine($"include {themeConfig}");
         }
 
         return builder.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
