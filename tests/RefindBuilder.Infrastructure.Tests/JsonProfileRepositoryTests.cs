@@ -1,3 +1,4 @@
+using System.Text.Json;
 using RefindBuilder.Core.Models;
 using RefindBuilder.Core.Services;
 using RefindBuilder.Infrastructure.Services;
@@ -36,6 +37,95 @@ public sealed class JsonProfileRepositoryTests
         finally
         {
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ExportThenImport_PreservesSettingsAndCreatesNewIdentity()
+    {
+        var root = CreateTemporaryDirectory();
+        var sourceDirectory = Path.Combine(root, "source");
+        var importedDirectory = Path.Combine(root, "imported");
+        Directory.CreateDirectory(sourceDirectory);
+        Directory.CreateDirectory(importedDirectory);
+
+        try
+        {
+            var validator = new BootProfileValidator();
+            var sourceRepository = new JsonProfileRepository(validator, sourceDirectory);
+            var targetRepository = new JsonProfileRepository(validator, importedDirectory);
+            var sourceProfile = BootProfile.CreateDefault("Portable gaming profile") with
+            {
+                TimeoutSeconds = 9,
+                ShowToolsMenu = false,
+                ThemeId = "snowy",
+                DefaultSelection = "Windows Boot Manager",
+                ScanInternal = true,
+                ScanExternal = false,
+                ScanOptical = true,
+                Notes = "Export and import test."
+            };
+
+            var exportPath = Path.Combine(root, "portable-profile.json");
+            await sourceRepository.ExportAsync(sourceProfile, exportPath);
+
+            var imported = await targetRepository.ImportAsync(exportPath);
+
+            Assert.NotEqual(sourceProfile.Id, imported.Id);
+            Assert.NotEqual(sourceProfile.CreatedAtUtc, imported.CreatedAtUtc);
+            Assert.Equal(sourceProfile.Name, imported.Name);
+            Assert.Equal(sourceProfile.TimeoutSeconds, imported.TimeoutSeconds);
+            Assert.Equal(sourceProfile.ShowToolsMenu, imported.ShowToolsMenu);
+            Assert.Equal(sourceProfile.ThemeId, imported.ThemeId);
+            Assert.Equal(sourceProfile.DefaultSelection, imported.DefaultSelection);
+            Assert.Equal(sourceProfile.ScanInternal, imported.ScanInternal);
+            Assert.Equal(sourceProfile.ScanExternal, imported.ScanExternal);
+            Assert.Equal(sourceProfile.ScanOptical, imported.ScanOptical);
+            Assert.Equal(sourceProfile.Notes, imported.Notes);
+            Assert.Equal(imported.Id, Assert.Single(await targetRepository.GetAllAsync()).Id);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ImportAsync_RejectsInvalidProfileAndDoesNotSaveIt()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var repository = new JsonProfileRepository(new BootProfileValidator(), root);
+            var invalid = BootProfile.CreateDefault("Invalid imported profile") with { TimeoutSeconds = 500 };
+            var filePath = Path.Combine(root, "invalid.json");
+            await File.WriteAllTextAsync(filePath, JsonSerializer.Serialize(invalid));
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => repository.ImportAsync(filePath));
+
+            Assert.Empty(await repository.GetAllAsync());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ExportAsync_RejectsNonJsonFileName()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var repository = new JsonProfileRepository(new BootProfileValidator(), root);
+            var profile = BootProfile.CreateDefault();
+
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                repository.ExportAsync(profile, Path.Combine(root, "profile.txt")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 
