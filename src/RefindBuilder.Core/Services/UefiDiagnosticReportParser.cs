@@ -96,6 +96,7 @@ public sealed class UefiDiagnosticReportParser
         var displayObservations = displayEvents
             .Where(item => item.Name.StartsWith("GOP index/current/max", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP width/height/stride", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("GOP index/mask FHD UW UHD/format", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP handle/primary/separate", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP profile/count/mirror", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase) ||
