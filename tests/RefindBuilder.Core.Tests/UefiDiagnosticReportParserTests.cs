@@ -12,18 +12,22 @@ public sealed class UefiDiagnosticReportParserTests
     {
         const string log = """
             2026-12-28 12:00:00 #1 xpad OK EFI/USB/requested 0 0 14
-            2026-12-28 12:00:01 #2 XInput length/endpoint/mode 14 84 6
-            2026-12-28 12:00:02 #3 mode/reads/valid 6 50 20
-            2026-12-28 12:00:03 #4 timeouts/errors/changes 2 0 8
-            2026-12-28 12:00:04 #5 unknown/idle/dropped 0 10 0
+            2026-12-28 12:00:01 #2 mode/auto/wait-ms 6 1 0
+            2026-12-28 12:00:02 #3 XInput length/endpoint/mode 14 84 6
+            2026-12-28 12:00:03 #4 mode/reads/valid 6 50 20
+            2026-12-28 12:00:04 #5 timeouts/errors/changes 2 0 8
+            2026-12-28 12:00:05 #6 unknown/idle/dropped 0 10 0
             """;
 
         var report = _parser.ParseText("patriot63.log", log);
 
-        Assert.Equal(5, report.TraceEvents);
+        Assert.Equal(6, report.TraceEvents);
         Assert.Equal(0, report.InitializationStatus);
         Assert.Equal(50, report.ReadCount);
         Assert.Equal(20, report.ValidPacketCount);
+        Assert.Equal("F6", report.RecommendedControllerMode);
+        Assert.Single(report.ModeResults);
+        Assert.True(report.ModeResults[0].Async);
         Assert.Contains(report.Findings, finding => finding.Title == "Odebrano poprawne pakiety XInput");
         Assert.Contains(report.Findings, finding => finding.Title == "Rozpoznano format raportu XInput");
         Assert.DoesNotContain(report.Findings, finding => finding.Severity == "BŁĄD");
@@ -60,6 +64,26 @@ public sealed class UefiDiagnosticReportParserTests
         Assert.Contains(report.Findings, finding => finding.Title == "Nieprawidłowy format raportu kontrolera");
         Assert.Contains(report.Findings, finding => finding.Title == "Utracone próbki wejścia");
         Assert.Contains(report.Findings, finding => finding.Title == "Automatyczny test nie wykrył naciśnięcia");
+    }
+
+    [Fact]
+    public void PrefersStableSynchronousModeWhenAsyncHasDroppedSamples()
+    {
+        const string log = """
+            2026-12-28 12:00:00 #1 mode/auto/wait-ms 5 1 0
+            2026-12-28 12:00:01 #2 mode/reads/valid 5 100 90
+            2026-12-28 12:00:02 #3 timeouts/errors/changes 1 0 20
+            2026-12-28 12:00:03 #4 unknown/idle/dropped 0 2 8
+            2026-12-28 12:00:04 #5 mode/auto/wait-ms 3 1 19
+            2026-12-28 12:00:05 #6 mode/reads/valid 3 80 75
+            2026-12-28 12:00:06 #7 timeouts/errors/changes 2 0 12
+            2026-12-28 12:00:07 #8 unknown/idle/dropped 0 3 0
+            """;
+
+        var report = _parser.ParseText("patriot63.log", log);
+
+        Assert.Equal("F3", report.RecommendedControllerMode);
+        Assert.Equal(2, report.ModeResults.Count);
     }
 
     [Fact]
