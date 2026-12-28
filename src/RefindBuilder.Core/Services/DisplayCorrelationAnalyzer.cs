@@ -108,9 +108,14 @@ public sealed class DisplayCorrelationAnalyzer
         var patriotTelevisionMatched = matchedHdmi.Any(item => item.UefiIdentity == "GSM:C0A0");
         var canRecommendAutoSwitch = patriotMonitorMatched && patriotTelevisionMatched;
         var patriotTelevisionEdid = matchedHdmi.FirstOrDefault(item => item.UefiIdentity == "GSM:C0A0");
-        bool? televisionUhdRecommendation = patriotTelevisionEdid?.EdidWidth >= 3840 && patriotTelevisionEdid.EdidHeight >= 2160
+        var televisionHasUhdTiming =
+            patriotTelevisionEdid?.EdidWidth is int televisionWidth && televisionWidth >= 3840 &&
+            patriotTelevisionEdid.EdidHeight is int televisionHeight && televisionHeight >= 2160;
+        var televisionHasDetailedTiming =
+            patriotTelevisionEdid?.EdidWidth is not null && patriotTelevisionEdid.EdidHeight is not null;
+        bool? televisionUhdRecommendation = televisionHasUhdTiming
             ? true
-            : patriotTelevisionEdid?.EdidWidth is not null && patriotTelevisionEdid.EdidHeight is not null
+            : televisionHasDetailedTiming
                 ? false
                 : null;
 
