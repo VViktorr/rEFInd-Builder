@@ -15,11 +15,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private bool _isScanning;
     private string _statusText = "Gotowy do skanowania";
     private string _hostSummary = "Nie wykryto";
+    private string _cpuSummary = "Nie wykryto";
     private string _firmwareSummary = "Nie sprawdzono";
     private string _secureBootSummary = "Nie sprawdzono";
     private string _gpuSummary = "Brak danych";
     private string _displaySummary = "Brak danych";
     private string _controllerSummary = "Brak danych";
+    private string _usbSummary = "Brak danych";
     private string _lastScanSummary = "Skanowanie nie było jeszcze uruchomione";
     private string _compatibilitySummary = "Wymagane skanowanie";
 
@@ -50,11 +52,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
     public string HostSummary { get => _hostSummary; private set => SetProperty(ref _hostSummary, value); }
+    public string CpuSummary { get => _cpuSummary; private set => SetProperty(ref _cpuSummary, value); }
     public string FirmwareSummary { get => _firmwareSummary; private set => SetProperty(ref _firmwareSummary, value); }
     public string SecureBootSummary { get => _secureBootSummary; private set => SetProperty(ref _secureBootSummary, value); }
     public string GpuSummary { get => _gpuSummary; private set => SetProperty(ref _gpuSummary, value); }
     public string DisplaySummary { get => _displaySummary; private set => SetProperty(ref _displaySummary, value); }
     public string ControllerSummary { get => _controllerSummary; private set => SetProperty(ref _controllerSummary, value); }
+    public string UsbSummary { get => _usbSummary; private set => SetProperty(ref _usbSummary, value); }
     public string LastScanSummary { get => _lastScanSummary; private set => SetProperty(ref _lastScanSummary, value); }
     public string CompatibilitySummary { get => _compatibilitySummary; private set => SetProperty(ref _compatibilitySummary, value); }
 
@@ -69,6 +73,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             var assessment = _validator.Assess(snapshot);
 
             HostSummary = $"{snapshot.Host.ComputerName} • {snapshot.Host.OperatingSystem} • {snapshot.Host.Architecture}";
+            CpuSummary = snapshot.Cpu.PhysicalCores is int cores && snapshot.Cpu.LogicalProcessors is int threads
+                ? $"{snapshot.Cpu.Name}{Environment.NewLine}{cores} rdzeni / {threads} wątków"
+                : snapshot.Cpu.Name;
             FirmwareSummary = snapshot.Firmware.BootMode switch
             {
                 FirmwareBootMode.Uefi => "UEFI",
@@ -94,6 +101,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             ControllerSummary = snapshot.Controllers.Count == 0
                 ? "Nie wykryto znanego kontrolera"
                 : string.Join(Environment.NewLine, snapshot.Controllers.Select(item => $"{item.Name} ({item.ConnectionType}) — UEFI: niezweryfikowane"));
+
+            UsbSummary = snapshot.UsbDevices.Count == 0
+                ? "Nie wykryto urządzeń USB"
+                : string.Join(Environment.NewLine, snapshot.UsbDevices.Take(8).Select(item =>
+                    $"{item.Name}  [{item.VendorId ?? "????"}:{item.ProductId ?? "????"}]"));
 
             Issues.Clear();
             foreach (var issue in assessment.Issues)
