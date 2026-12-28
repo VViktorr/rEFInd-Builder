@@ -58,7 +58,9 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
                     deviceId,
                     GetConnectionType(deviceId),
                     PreBootSupport.Unverified,
-                    "Wykryto w Windows; obsługa UEFI niezweryfikowana.");
+                    "Wykryto w Windows; obsługa UEFI niezweryfikowana.",
+                    ExtractUsbId(deviceId ?? string.Empty, "VID"),
+                    ExtractUsbId(deviceId ?? string.Empty, "PID"));
             },
             warnings);
 
