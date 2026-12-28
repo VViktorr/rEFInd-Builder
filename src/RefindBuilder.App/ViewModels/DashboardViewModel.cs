@@ -17,9 +17,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private readonly BootProfileValidator _profileValidator;
     private readonly RefindConfigGenerator _configGenerator;
     private readonly ITextFileExportDialog _fileExportDialog;
+    private readonly IEfiPackageBuilder _efiPackageBuilder;
+    private readonly IEfiPackageDialogService _efiPackageDialogService;
+    private readonly string _refindAssetsDirectory;
+    private readonly string _upstreamCommit;
 
     private bool _isScanning;
     private bool _isProfileBusy;
+    private bool _isPackageBusy;
     private string _statusText = "Gotowy do skanowania";
     private string _hostSummary = "Nie wykryto";
     private string _cpuSummary = "Nie wykryto";
@@ -44,6 +49,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private BootProfile? _selectedProfile;
     private string _generatedConfigText = string.Empty;
     private string _profileStatusText = "Profil domyślny — timeout 0 oznacza oczekiwanie na wybór użytkownika.";
+    private string _efiBinaryPath = string.Empty;
+    private string _packageStatusText = "Wybierz zbudowany plik rEFInd EFI x86-64, aby przygotować archiwum ZIP.";
+    private string _packageSha256Text = string.Empty;
 
     public DashboardViewModel(
         IHardwareProbe hardwareProbe,
@@ -51,7 +59,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         IProfileRepository profileRepository,
         BootProfileValidator profileValidator,
         RefindConfigGenerator configGenerator,
-        ITextFileExportDialog fileExportDialog)
+        ITextFileExportDialog fileExportDialog,
+        IEfiPackageBuilder efiPackageBuilder,
+        IEfiPackageDialogService efiPackageDialogService,
+        string refindAssetsDirectory,
+        string upstreamCommit)
     {
         _hardwareProbe = hardwareProbe ?? throw new ArgumentNullException(nameof(hardwareProbe));
         _preflightValidator = preflightValidator ?? throw new ArgumentNullException(nameof(preflightValidator));
@@ -59,6 +71,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         _profileValidator = profileValidator ?? throw new ArgumentNullException(nameof(profileValidator));
         _configGenerator = configGenerator ?? throw new ArgumentNullException(nameof(configGenerator));
         _fileExportDialog = fileExportDialog ?? throw new ArgumentNullException(nameof(fileExportDialog));
+        _efiPackageBuilder = efiPackageBuilder ?? throw new ArgumentNullException(nameof(efiPackageBuilder));
+        _efiPackageDialogService = efiPackageDialogService ?? throw new ArgumentNullException(nameof(efiPackageDialogService));
+        _refindAssetsDirectory = string.IsNullOrWhiteSpace(refindAssetsDirectory)
+            ? throw new ArgumentException("A rEFInd asset directory is required.", nameof(refindAssetsDirectory))
+            : refindAssetsDirectory;
+        _upstreamCommit = string.IsNullOrWhiteSpace(upstreamCommit)
+            ? throw new ArgumentException("A pinned upstream commit is required.", nameof(upstreamCommit))
+            : upstreamCommit;
 
         ScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsScanning);
         LoadProfilesCommand = new AsyncRelayCommand(LoadProfilesAsync, () => !IsProfileBusy);
@@ -68,6 +88,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         GenerateConfigCommand = new RelayCommand(GenerateConfig, () => !IsProfileBusy);
         ExportConfigCommand = new RelayCommand(ExportGeneratedConfig, () =>
             !IsProfileBusy && !string.IsNullOrWhiteSpace(GeneratedConfigText));
+        SelectEfiBinaryCommand = new RelayCommand(SelectEfiBinary, () => !IsPackageBusy);
+        BuildPackageCommand = new AsyncRelayCommand(BuildPackageAsync, () =>
+            !IsPackageBusy && !IsProfileBusy && !string.IsNullOrWhiteSpace(EfiBinaryPath));
 
         ApplyProfileToEditor(BootProfile.CreateDefault());
         GenerateConfig();
@@ -82,6 +105,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public RelayCommand NewProfileCommand { get; }
     public RelayCommand GenerateConfigCommand { get; }
     public RelayCommand ExportConfigCommand { get; }
+    public RelayCommand SelectEfiBinaryCommand { get; }
+    public AsyncRelayCommand BuildPackageCommand { get; }
 
     public ObservableCollection<CompatibilityIssueItem> Issues { get; } = [];
     public ObservableCollection<BootProfile> Profiles { get; } = [];
@@ -110,6 +135,20 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 GenerateConfigCommand.NotifyCanExecuteChanged();
                 ExportConfigCommand.NotifyCanExecuteChanged();
                 NewProfileCommand.NotifyCanExecuteChanged();
+                BuildPackageCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsPackageBusy
+    {
+        get => _isPackageBusy;
+        private set
+        {
+            if (SetProperty(ref _isPackageBusy, value))
+            {
+                SelectEfiBinaryCommand.NotifyCanExecuteChanged();
+                BuildPackageCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -164,6 +203,30 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     {
         get => _profileStatusText;
         private set => SetProperty(ref _profileStatusText, value);
+    }
+
+    public string EfiBinaryPath
+    {
+        get => _efiBinaryPath;
+        private set
+        {
+            if (SetProperty(ref _efiBinaryPath, value))
+            {
+                BuildPackageCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public string PackageStatusText
+    {
+        get => _packageStatusText;
+        private set => SetProperty(ref _packageStatusText, value);
+    }
+
+    public string PackageSha256Text
+    {
+        get => _packageSha256Text;
+        private set => SetProperty(ref _packageSha256Text, value);
     }
 
     private async Task ScanAsync()
@@ -416,6 +479,81 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         catch (Exception exception)
         {
             ProfileStatusText = $"Nie udało się zapisać refind.conf: {exception.Message}";
+        }
+    }
+
+    private void SelectEfiBinary()
+    {
+        var selectedPath = _efiPackageDialogService.SelectEfiBinary();
+        if (string.IsNullOrWhiteSpace(selectedPath))
+        {
+            return;
+        }
+
+        EfiBinaryPath = selectedPath;
+        PackageStatusText = "Plik wybrany. Przed spakowaniem zostanie sprawdzony nagłówek PE32+, architektura x86-64 i sekcja SBAT.";
+        PackageSha256Text = string.Empty;
+    }
+
+    private async Task BuildPackageAsync()
+    {
+        if (!TryBuildProfile(out var profile, out var error))
+        {
+            PackageStatusText = error;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(EfiBinaryPath))
+        {
+            SelectEfiBinary();
+            if (string.IsNullOrWhiteSpace(EfiBinaryPath))
+            {
+                PackageStatusText = "Nie wybrano pliku EFI.";
+                return;
+            }
+        }
+
+        var safeProfileName = string.Concat(profile.Name.Select(character =>
+            char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')).Trim('-');
+        if (string.IsNullOrWhiteSpace(safeProfileName))
+        {
+            safeProfileName = "profile";
+        }
+
+        var outputPath = _efiPackageDialogService.SelectZipDestination($"rEFInd-{safeProfileName}.zip");
+        if (string.IsNullOrWhiteSpace(outputPath))
+        {
+            PackageStatusText = "Eksport pakietu anulowano.";
+            return;
+        }
+
+        IsPackageBusy = true;
+        PackageStatusText = "Walidacja obrazu EFI i budowanie pakietu ZIP…";
+        PackageSha256Text = string.Empty;
+
+        try
+        {
+            var result = await _efiPackageBuilder.BuildAsync(new EfiPackageRequest(
+                EfiBinaryPath,
+                outputPath,
+                _refindAssetsDirectory,
+                _upstreamCommit,
+                profile));
+
+            PackageSha256Text = result.PackageSha256;
+            var sbatStatus = result.HasSbatSection ? "SBAT obecny" : "brak sekcji SBAT";
+            PackageStatusText =
+                $"Pakiet zapisany: {result.OutputZipPath}{Environment.NewLine}" +
+                $"Pliki: {result.IncludedFileCount} • EFI SHA-256: {result.EfiSha256}{Environment.NewLine}" +
+                $"{sbatStatus} • podpis EFI: niezweryfikowany • instalacja: niewykonana.";
+        }
+        catch (Exception exception)
+        {
+            PackageStatusText = $"Nie udało się utworzyć pakietu: {exception.Message}";
+        }
+        finally
+        {
+            IsPackageBusy = false;
         }
     }
 
