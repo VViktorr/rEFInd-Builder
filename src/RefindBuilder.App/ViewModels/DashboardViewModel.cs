@@ -61,6 +61,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _diagnosticSummary = "Zaimportuj archiwum Patriot-log-*.zip z testu uruchomionego w rEFInd.";
     private string _diagnosticSource = string.Empty;
     private string _diagnosticRecommendedMode = "Nie przeanalizowano trybów odczytu.";
+    private string _diagnosticModeSummary = string.Empty;
     private string _diagnosticEvidenceText = string.Empty;
 
     public DashboardViewModel(
@@ -738,6 +739,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticRecommendedMode = report.RecommendedControllerMode is null
                 ? "Brak trybu z poprawnymi pakietami — potrzebny kolejny test."
                 : $"Rekomendowany tryb z tej sesji: {report.RecommendedControllerMode}";
+            DiagnosticModeSummary = report.ModeResults.Count == 0
+                ? "Brak zakończonych prób F1–F6 w logu."
+                : string.Join(Environment.NewLine, report.ModeResults.Select(item => $"F{item.Mode}: {item.ValidPackets}/{item.Reads} poprawnych, błędy {item.Errors}, utracone {item.DroppedSamples} — {(item.Async ? "async" : "sync")}"));
             DiagnosticSummary = report.Summary;
             DiagnosticEvidenceText = report.Evidence.Count == 0
                 ? "Brak rozpoznanych wpisów licznikowych. Dostępny log może zawierać tylko raport GOP/EDID."
@@ -750,6 +754,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticSummary = $"Nie udało się odczytać archiwum: {exception.Message}";
             DiagnosticSource = string.Empty;
             DiagnosticRecommendedMode = "Nie udało się wyznaczyć trybu.";
+            DiagnosticModeSummary = string.Empty;
             DiagnosticEvidenceText = string.Empty;
         }
     }
