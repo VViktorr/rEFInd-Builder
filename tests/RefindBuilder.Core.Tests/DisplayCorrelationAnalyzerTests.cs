@@ -59,10 +59,13 @@ public sealed class DisplayCorrelationAnalyzerTests
             new DisplayInfo("LG TV", "DISPLAY\\GSMC0A0", true, "GSM", "C0A0", null, "HDMI", true),
             new DisplayInfo("LG Monitor", "DISPLAY\\GSM7715", true, "GSM", "7715", null, "DisplayPort", true));
         var uefi = Report(
-            new UefiDisplayObservation("EDID vendor/product/bytes", 7789, 0xC0A0, 128),
-            new UefiDisplayObservation("EDID DTD width/height", 3840, 2160, 0),
-            new UefiDisplayObservation("EDID vendor/product/bytes", 7789, 0x7715, 128),
-            new UefiDisplayObservation("GOP index/mask FHD UW UHD/format", 0, 5, 0));
+            new UefiDisplayObservation("EDID vendor/product/bytes", 7789, 0xC0A0, 1, 7),
+            new UefiDisplayObservation("EDID DTD width/height", 3840, 2160, 29700, 7),
+            new UefiDisplayObservation("EDID vendor/product/bytes", 7789, 0x7715, 1, 8),
+            new UefiDisplayObservation("GOP handle/primary/separate", 7, 1, 0, 7),
+            new UefiDisplayObservation("GOP index/mask FHD UW UHD/format", 7, 5, 3840, 7),
+            new UefiDisplayObservation("GOP handle/primary/separate", 8, 0, 1, 8),
+            new UefiDisplayObservation("GOP index/mask FHD UW UHD/format", 8, 1, 1920, 8));
 
         var result = _analyzer.Analyze(windows, uefi);
 
