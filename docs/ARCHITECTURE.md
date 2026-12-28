@@ -28,8 +28,9 @@ The Windows inventory is evidence about what Windows can see. It is not evidence
 ## Upstream and hardware-specific research
 
 - The canonical upstream rEFInd repository is SourceForge. It is pinned as a Git submodule at third_party/refind and its exact commit is duplicated in third_party/refind.lock.json.
-- Windows CI checks out submodules recursively and verifies the checked-out SHA against the lock file. This is source pinning only: the current Windows job does not compile rEFInd's C/UEFI binary and the WPF application does not yet package it.
+- Windows CI checks out submodules recursively and verifies the checked-out SHA against the lock file.
+- A separate Ubuntu CI job builds the x64 EFI application with the upstream GNU-EFI target, validates the PE32+ x86-64 image and the SBAT section, and uploads an unsigned EFI binary with a SHA-256 report. This is a build artifact, not a signed release, complete bootable package or hardware-tested image.
 - The separate VViktorr/rEFInd-XInput-Pad project is recorded as a commit-pinned research reference only. Patriot 6.4 includes a specific hardware setup and custom installer/MOK workflow; it is not vendored, built, or treated as a general-purpose controller driver.
 - Any future controller code port must be reviewed as a patch against the pinned upstream tree, preserve source-file licensing, isolate device-specific assumptions and include hardware validation evidence.
 
-The eventual package builder will stage the rEFInd EFI payload, generated configuration, selected assets, writable vars directory and a SHA-256 manifest. Installation features remain a separate milestone.
+The eventual package builder will stage the rEFInd EFI payload, generated configuration, selected assets, writable vars directory and a package-level SHA-256 manifest. Installation features remain a separate milestone.
