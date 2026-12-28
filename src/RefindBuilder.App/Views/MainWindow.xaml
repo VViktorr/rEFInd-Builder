@@ -211,6 +211,46 @@
                             </StackPanel>
                         </Grid>
 
+                        <Border Background="{StaticResource PanelAltBrush}" CornerRadius="10" Padding="14" Margin="0,14,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Patriot 6.3 — kontroler i wyświetlacze" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="Te opcje zapisują dokładny plik patriot63.cfg zgodny z formatem Patriot 6.3: tryb pada, logi, ekran startowy, rozdzielczość TV i automatyczne przełączanie po aktywności odbiornika."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="TRYB ODCZYTU XINPUT" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                        <ComboBox ItemsSource="{Binding PatriotControllerModeOptions}" SelectedValuePath="Value"
+                                                  DisplayMemberPath="Label" SelectedValue="{Binding SelectedPatriotControllerMode}"
+                                                  MinHeight="34" Margin="0,5,0,10"/>
+                                        <TextBlock Text="EKRAN STARTOWY" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                        <ComboBox ItemsSource="{Binding PatriotBootDisplayOptions}" SelectedValuePath="Value"
+                                                  DisplayMemberPath="Label" SelectedValue="{Binding SelectedPatriotBootDisplay}"
+                                                  MinHeight="34" Margin="0,5,0,10"/>
+                                        <TextBlock Text="TIMEOUT PATRIOT" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                        <ComboBox ItemsSource="{Binding PatriotTimeoutOptions}" SelectedValuePath="Value"
+                                                  DisplayMemberPath="Label" SelectedValue="{Binding SelectedPatriotTimeoutPreset}"
+                                                  MinHeight="34" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                        <TextBlock Text="ZACHOWANIE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                        <CheckBox Content="Zapisuj diagnostykę kontrolera" IsChecked="{Binding PatriotControllerLogging}"
+                                                  Margin="0,8,0,0" Foreground="{StaticResource TextBrush}"/>
+                                        <CheckBox Content="TV preferuje 4K zamiast Full HD" IsChecked="{Binding PatriotTelevisionUhd}"
+                                                  Margin="0,8,0,0" Foreground="{StaticResource TextBrush}"/>
+                                        <CheckBox Content="Automatycznie przełącz ekran po aktywności / odłożeniu pada"
+                                                  IsChecked="{Binding PatriotAutoSwitchDisplay}" Margin="0,8,0,0"
+                                                  Foreground="{StaticResource TextBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Tryb AUTO w Patriot nadal wymaga testu kontrolera. Automatyczne przełączanie ekranu nie oznacza klonowania obrazu."
+                                                   Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="{Binding ProfileStatusText}" Foreground="{StaticResource MutedBrush}"
                                    FontSize="11" TextWrapping="Wrap" Margin="0,4,0,14"/>
 
