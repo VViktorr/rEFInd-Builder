@@ -188,9 +188,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         {
             if (SetProperty(ref _selectedControllerChoice, value))
             {
-                ControllerAssessment = string.IsNullOrWhiteSpace(value)
-                    ? "Nie wybrano kontrolera."
-                    : $"Wybrano ręcznie: {value}. To deklaracja konfiguracji, nie test ani potwierdzenie obsługi w UEFI.";
+                ControllerAssessment = ControllerCompatibilityCatalog.ManualSelection(value).Explanation;
             }
         }
     }
