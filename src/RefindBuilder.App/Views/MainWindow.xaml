@@ -355,7 +355,7 @@
                         <Border Background="#252C37" CornerRadius="8" Padding="11" Margin="0,10,0,0">
                             <StackPanel>
                                 <TextBlock Text="Jak zebrać test z Patriot 6.3" FontWeight="SemiBold" FontSize="11"/>
-                                <TextBlock Text="1. Uruchom komputer z przygotowanego środowiska Patriot 6.3.  2. F9 → Testy i diagnostyka → Test pada i lewego analogu.  3. Włącz L (log pada), zapisz S i wykonaj AUTO oraz ręczny test przycisków/analoga.  4. Wróć do Windows i użyj opcji 8, aby wyeksportować Patriot-log-*.zip.  5. Zaimportuj ZIP tutaj."
+                                <TextBlock Text="1. Najpierw uruchom skanowanie sprzętu w Windows (przycisk Skanuj).  2. Uruchom komputer z przygotowanego środowiska Patriot 6.3.  3. F9 → Testy i diagnostyka → Test pada i lewego analogu; dla ekranów uruchom F10 oraz testy DP/HDMI.  4. Włącz L (log pada), zapisz S i wykonaj AUTO oraz ręczny test przycisków/analoga.  5. Wróć do Windows i użyj opcji 8, aby wyeksportować Patriot-log-*.zip.  6. Zaimportuj ZIP tutaj — Builder porówna oba odczyty."
                                            Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
