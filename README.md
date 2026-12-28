@@ -17,14 +17,16 @@ Implemented in this branch:
 - Pinned official rEFInd upstream source as a Git submodule, with an explicit commit lock and CI verification.
 - Linux CI builds an unsigned x64 rEFInd EFI binary plus x64 filesystem drivers using GNU-EFI, verifies PE architecture/subsystems and SBAT, and publishes build-info.txt plus SHA256SUMS.txt.
 - Offline ZIP package staging: validates the selected CI artifact's metadata and SHA-256, then stages EFI/refind, generated configuration, icons, fonts, banners, x64 filesystem drivers, legal notices, an optional selected theme, writable vars/ and a package manifest.
-- Separate, commit-pinned reference to the experimental Patriot controller project; its hardware-specific EFI code is not automatically included.
+- Commit-pinned Patriot 6.3 reference for the 8BitDo Ultimate 2 XInput receiver. The dashboard recognizes the documented USB identities 2DC8:6013 (idle/docked) and 2DC8:310B (active XInput), while correctly leaving UEFI compatibility unconfirmed.
+- Separate Linux CI job runs Patriot 6.3 protocol tests and builds its reference EFI as a separate artifact; it is not silently substituted for the generic upstream rEFInd build.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
 - Controller evidence selection now uses an explicit priority; manual selection is rejected as catalog evidence and cannot override hardware-test records.
 
 Not implemented yet:
 - English/localization and light theme.
 - Manual GPU/display selection and broader device-class inventory; the dashboard currently supports manual controller selection and detected-controller choices.
-- Curated controller database and experimentally verified UEFI input compatibility matrix (the core includes VID/PID matching with explicit evidence levels; Windows detection, USB identity or manual selection alone never marks UEFI support as confirmed).
+- Porting the Patriot 6.3 XInput polling, report parsing, left-stick mapping and diagnostics into the Builder's own rEFInd build. The current milestone records its protocol/identity reference and builds a separate reference artifact; it does not yet claim the Builder-generated generic EFI has native XInput support.
+- Curated controller database and experimentally verified UEFI input compatibility matrix (Windows detection, USB identity or manual selection alone never marks UEFI support as confirmed).
 - Secure Boot signing and trust-chain verification.
 - USB writing, ESP installation, backup/restore or firmware-variable management.
 
