@@ -23,8 +23,8 @@ public sealed class UefiDiagnosticReportParserTests
 
         Assert.Equal(6, report.TraceEvents);
         Assert.Equal(0, report.InitializationStatus);
-        Assert.Equal(50, report.ReadCount);
-        Assert.Equal(20, report.ValidPacketCount);
+        Assert.Equal(80, report.ReadCount);
+        Assert.Equal(32, report.ValidPacketCount);
         Assert.Equal("F6", report.RecommendedControllerMode);
         Assert.Single(report.ModeResults);
         Assert.True(report.ModeResults[0].Async);
