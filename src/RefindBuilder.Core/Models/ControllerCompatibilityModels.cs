@@ -25,7 +25,19 @@ public sealed record ControllerCatalogEntry(
     string ConnectionType,
     ControllerCompatibilityStatus Status,
     ControllerEvidenceLevel Evidence,
-    string EvidenceNote);
+    string EvidenceNote,
+    string? EvidenceReference = null,
+    string? TestedPlatform = null,
+    string? TestedFirmware = null,
+    DateTimeOffset? TestedAt = null)
+{
+    public bool HasCompleteHardwareTestEvidence =>
+        Evidence == ControllerEvidenceLevel.HardwareTest &&
+        !string.IsNullOrWhiteSpace(EvidenceReference) &&
+        !string.IsNullOrWhiteSpace(TestedPlatform) &&
+        !string.IsNullOrWhiteSpace(TestedFirmware) &&
+        TestedAt.HasValue;
+}
 
 public sealed record ControllerCompatibilityMatch(
     ControllerCompatibilityStatus Status,
