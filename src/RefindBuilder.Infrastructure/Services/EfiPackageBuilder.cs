@@ -95,15 +95,10 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         var iconsSource = Path.Combine(assetsPath, "icons");
         EnsureRequiredAssets(assetsPath, iconsSource);
 
-        string? themeSource = null;
+        ThemePackageSource? themeSource = null;
         if (!string.Equals(request.Profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
         {
-            themeSource = Path.Combine(assetsPath, "themes", request.Profile.ThemeId);
-            if (!Directory.Exists(themeSource) || !File.Exists(Path.Combine(themeSource, "theme.conf")))
-            {
-                throw new DirectoryNotFoundException(
-                    $"Motyw '{request.Profile.ThemeId}' nie istnieje w przypiętym źródle rEFInd lub nie zawiera theme.conf.");
-            }
+            themeSource = ResolveThemePackage(assetsPath, request.Profile.ThemeId);
         }
 
         var stagingRoot = Path.Combine(Path.GetTempPath(), $"RefindBuilder-{Guid.NewGuid():N}");
@@ -136,10 +131,24 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
 
             if (themeSource is not null)
             {
-                CopyDirectorySafely(
-                    themeSource,
-                    Path.Combine(efiDirectory, "themes", request.Profile.ThemeId),
-                    cancellationToken);
+                if (themeSource.CopyAssetsToRefindRoot)
+                {
+                    File.Copy(
+                        themeSource.ConfigFilePath!,
+                        Path.Combine(efiDirectory, Path.GetFileName(themeSource.ConfigFilePath!)),
+                        overwrite: false);
+                    CopyDirectorySafely(
+                        themeSource.ThemeAssetsDirectory!,
+                        Path.Combine(efiDirectory, themeSource.ThemeId),
+                        cancellationToken);
+                }
+                else
+                {
+                    CopyDirectorySafely(
+                        themeSource.ThemeDirectory,
+                        Path.Combine(efiDirectory, "themes", themeSource.ThemeId),
+                        cancellationToken);
+                }
             }
 
             var varsDirectory = Path.Combine(efiDirectory, "vars");
@@ -353,6 +362,37 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             buildInfoPath,
             checksumsPath,
             builderCommit);
+    }
+
+    private static ThemePackageSource ResolveThemePackage(string assetsPath, string themeId)
+    {
+        var themeDirectory = Path.Combine(assetsPath, "themes", themeId);
+        if (!Directory.Exists(themeDirectory))
+        {
+            throw new DirectoryNotFoundException($"Motyw '{themeId}' nie istnieje w przypiętym źródle rEFInd.");
+        }
+
+        // The upstream Snowy theme ships a refind-snowy.conf file and a sibling
+        // snowy/ asset directory that must both live beside refind.conf.
+        if (string.Equals(themeId, "snowy", StringComparison.OrdinalIgnoreCase))
+        {
+            var configFile = Path.Combine(themeDirectory, "refind-snowy.conf");
+            var assetsDirectory = Path.Combine(themeDirectory, "snowy");
+            if (!File.Exists(configFile) || !Directory.Exists(assetsDirectory))
+            {
+                throw new InvalidDataException("Motyw Snowy w przypiętym upstream nie ma oczekiwanych plików.");
+            }
+
+            return new ThemePackageSource(themeId, themeDirectory, configFile, assetsDirectory, true);
+        }
+
+        if (File.Exists(Path.Combine(themeDirectory, "theme.conf")))
+        {
+            return new ThemePackageSource(themeId, themeDirectory, null, null, false);
+        }
+
+        throw new InvalidDataException(
+            $"Motyw '{themeId}' nie ma obsługiwanego pliku theme.conf. Dla tej wersji Buildera dostępny jest także upstreamowy układ motywu Snowy.");
     }
 
     private static void EnsureRequiredAssets(string assetsPath, string iconsSource)
@@ -643,6 +683,13 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
     }
 
     private sealed record EfiImageInfo(bool HasSbatSection);
+
+    private sealed record ThemePackageSource(
+        string ThemeId,
+        string ThemeDirectory,
+        string? ConfigFilePath,
+        string? ThemeAssetsDirectory,
+        bool CopyAssetsToRefindRoot);
 
     private sealed record EfiBuildProvenance(
         string BuildInfoPath,
