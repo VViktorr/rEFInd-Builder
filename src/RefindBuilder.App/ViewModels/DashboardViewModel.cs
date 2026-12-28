@@ -23,6 +23,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private readonly IEfiPackageDialogService _efiPackageDialogService;
     private readonly ControllerCompatibilityCatalog _controllerCatalog;
     private readonly UefiDiagnosticReportParser _diagnosticParser = new();
+    private readonly DisplayCorrelationAnalyzer _displayAnalyzer = new();
+    private HardwareSnapshot? _latestWindowsSnapshot;
     private readonly string _refindAssetsDirectory;
     private readonly string _upstreamCommit;
 
@@ -62,6 +64,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _diagnosticSource = string.Empty;
     private string _diagnosticRecommendedMode = "Nie przeanalizowano trybów odczytu.";
     private string _diagnosticModeSummary = string.Empty;
+    private string _diagnosticDisplaySummary = "Najpierw wykonaj skanowanie Windows, a potem zaimportuj raport GOP/EDID z Patriot 6.3.";
     private string _diagnosticEvidenceText = string.Empty;
 
     public DashboardViewModel(
@@ -285,6 +288,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         try
         {
             var snapshot = await _hardwareProbe.CaptureAsync();
+            _latestWindowsSnapshot = snapshot;
             var assessment = _preflightValidator.Assess(snapshot);
 
             HostSummary = $"{snapshot.Host.ComputerName} • {snapshot.Host.OperatingSystem} • {snapshot.Host.Architecture}";
@@ -311,7 +315,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
             DisplaySummary = snapshot.Displays.Count == 0
                 ? "Nie wykryto monitora"
-                : string.Join(Environment.NewLine, snapshot.Displays.Select(item => item.Name));
+                : string.Join(Environment.NewLine, snapshot.Displays.Select(item =>
+                    $"{item.Name} • {item.ConnectionType ?? "połączenie nieznane"} • {(item.IsActive == true ? "aktywny" : item.IsActive == false ? "nieaktywny" : "stan nieznany")}" +
+                    (item.Manufacturer is not null || item.ProductCode is not null ? $" • EDID {item.Manufacturer ?? "?"}:{item.ProductCode ?? "?"}" : string.Empty)));
 
             ControllerChoices.Clear();
             foreach (var choice in new[] { "Xbox Controller", "8BitDo Controller", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler" })
@@ -742,6 +748,15 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticModeSummary = report.ModeResults.Count == 0
                 ? "Brak zakończonych prób F1–F6 w logu."
                 : string.Join(Environment.NewLine, report.ModeResults.Select(item => $"F{item.Mode}: {item.ValidPackets}/{item.Reads} poprawnych, błędy {item.Errors}, utracone {item.DroppedSamples} — {(item.Async ? "async" : "sync")}"));
+            var displayCorrelation = _displayAnalyzer.Analyze(_latestWindowsSnapshot, report);
+            var displayLines = new List<string>
+            {
+                $"Windows: {displayCorrelation.WindowsDisplayCount} ekranów • UEFI EDID: {displayCorrelation.UefiEdidCount} • GOP: {displayCorrelation.GopHandleCount}",
+                $"Odrębny bufor GOP: {(displayCorrelation.HasSeparateGopBuffer ? "tak" : "niepotwierdzony")} • kopiowanie obrazu: {(displayCorrelation.MirrorBlitObserved ? "zaobserwowano" : "niepotwierdzone")}"
+            };
+            displayLines.AddRange(displayCorrelation.Matches.Select(item => $"{item.UefiIdentity} → {item.WindowsMatch}. {item.Evidence}"));
+            displayLines.AddRange(displayCorrelation.Recommendations);
+            DiagnosticDisplaySummary = string.Join(Environment.NewLine, displayLines);
             DiagnosticSummary = report.Summary;
             DiagnosticEvidenceText = report.Evidence.Count == 0
                 ? "Brak rozpoznanych wpisów licznikowych. Dostępny log może zawierać tylko raport GOP/EDID."
@@ -755,6 +770,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticSource = string.Empty;
             DiagnosticRecommendedMode = "Nie udało się wyznaczyć trybu.";
             DiagnosticModeSummary = string.Empty;
+            DiagnosticDisplaySummary = "Nie udało się przeanalizować raportu ekranów.";
             DiagnosticEvidenceText = string.Empty;
         }
     }
