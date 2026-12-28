@@ -270,6 +270,47 @@
                     <TextBlock Text="Weryfikacja i uwagi" FontSize="18" FontWeight="Bold"/>
                     <TextBlock Text="{Binding CompatibilitySummary}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11"/>
                 </Grid>
+                <Border Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Diagnostyka po uruchomieniu rEFInd" FontSize="16" FontWeight="Bold"/>
+                                <TextBlock Text="Zaimportuj ZIP z Patriot 6.3. Builder przeanalizuje próby USB/XInput i podpowie następny test."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,5,12,0"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Importuj logi UEFI" Command="{Binding ImportUefiDiagnosticsCommand}"
+                                    VerticalAlignment="Center" Padding="14,9"/>
+                        </Grid>
+                        <TextBlock Text="{Binding DiagnosticSummary}" FontWeight="SemiBold" Margin="0,13,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding DiagnosticSource}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,4,0,10"/>
+                        <ItemsControl ItemsSource="{Binding DiagnosticFindings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#252C37" CornerRadius="8" Padding="11" Margin="0,0,0,7">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Severity}" Foreground="{StaticResource AccentBrush}" FontSize="9" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" Margin="0,3,0,0"/>
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                            <TextBlock Text="{Binding Recommendation}" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Expander Header="Surowe wpisy dowodowe" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0">
+                            <TextBox Text="{Binding DiagnosticEvidenceText}" IsReadOnly="True" TextWrapping="Wrap"
+                                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxHeight="150"
+                                     FontFamily="Consolas" FontSize="10" Padding="8" Margin="0,8,0,0"/>
+                        </Expander>
+                        <TextBlock Text="Analiza jest doradcza: nie instaluje sterowników, nie zapisuje USB/ESP ani NVRAM. Wynik testu dotyczy konkretnej sesji i firmware."
+                                   Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <ItemsControl ItemsSource="{Binding Issues}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
