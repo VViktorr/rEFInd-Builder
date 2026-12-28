@@ -13,10 +13,11 @@
     "controllerResearch": {
       "kind": "reference-only",
       "repository": "https://github.com/VViktorr/rEFInd-XInput-Pad",
-      "ref": "release/patriot-6.4",
-      "commit": "1a95cbf82dcfa789384b18643a5d43e91c163a64",
-      "integrationStatus": "not-imported",
-      "reason": "Experimental hardware-specific Patriot build; review and port patches individually."
+      "ref": "main",
+      "commit": "56b7c1710073f49036509554fd760d68bdc91393",
+      "version": "Patriot 6.3",
+      "integrationStatus": "catalogued-reference",
+      "reason": "Pinned reference for the 8BitDo Ultimate 2 XInput receiver protocol, UEFI input mapping, sync/async polling, left-stick handling and diagnostics. Hardware-specific display switching and installer logic are not imported."
     }
   }
 }
