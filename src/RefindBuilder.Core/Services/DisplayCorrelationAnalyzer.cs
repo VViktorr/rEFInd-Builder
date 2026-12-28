@@ -112,18 +112,18 @@ public sealed class DisplayCorrelationAnalyzer
                 : null;
 
         var recommendations = new List<string>();
-        if (windowsDisplays.Count > 1 && edidEvents.Length == 0)
+        if (windowsDisplays.Length > 1 && edidEvents.Length == 0)
             recommendations.Add("Windows widzi kilka ekranów, ale log UEFI nie zawiera EDID. Uruchom test Patriot F10, a następnie osobne testy DP/HDMI.");
-        else if (windowsDisplays.Count > edidEvents.Length)
+        else if (windowsDisplays.Length > edidEvents.Length)
             recommendations.Add("Windows wykrył więcej ekranów niż UEFI odczytało przez EDID. Sprawdź każdy ekran osobno; połączenie przez amplituner lub KVM może zmieniać widoczność EDID.");
-        else if (edidEvents.Length > windowsDisplays.Count)
+        else if (edidEvents.Length > windowsDisplays.Length)
             recommendations.Add("UEFI widzi więcej identyfikatorów EDID niż Windows. Sprawdź, czy to TV/amplituner, monitor w trybie standby lub dodatkowy tor obrazu.");
 
         if (gopEvents.Length > 1 && separate)
             recommendations.Add("UEFI udostępnia co najmniej dwa odrębne bufory GOP. Można bezpiecznie zaplanować osobny test klonowania; sukces wymaga potwierdzenia obrazu na obu ekranach.");
         else if (gopEvents.Length > 1)
             recommendations.Add("UEFI zgłasza wiele uchwytów GOP, ale nie potwierdza odrębnych buforów. Nie ustawiaj automatycznie klonowania.");
-        else if (windowsDisplays.Count > 1)
+        else if (windowsDisplays.Length > 1)
             recommendations.Add("Sama obecność kilku ekranów w Windows nie potwierdza wielu wyjść GOP. Nie włączaj klonowania bez testu UEFI.");
 
         if (canRecommendAutoSwitch)
@@ -139,7 +139,7 @@ public sealed class DisplayCorrelationAnalyzer
             recommendations.Add("Brak danych GOP/EDID w logu. Włącz raport F10 w Patriot 6.3 i ponownie wyeksportuj archiwum.");
 
         return new DisplayCorrelationResult(
-            windowsDisplays.Count,
+            windowsDisplays.Length,
             edidEvents.Length,
             gopEvents.Length,
             separate,
