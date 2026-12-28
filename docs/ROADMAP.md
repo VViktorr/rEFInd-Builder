@@ -12,7 +12,7 @@
 - [x] CPU identification and USB VID/PID extraction for enumerated USB PnP devices
 - [ ] Editable/manual hardware selection
 - [x] Core unit tests for profile and firmware preflight validation
-- [ ] Verify all tests after profile/config implementation
+- [x] Verify all tests after profile/config implementation
 
 ## MVP 0.2 — profile and configuration
 
