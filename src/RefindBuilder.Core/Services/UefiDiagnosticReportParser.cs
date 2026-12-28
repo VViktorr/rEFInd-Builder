@@ -99,7 +99,9 @@ public sealed class UefiDiagnosticReportParser
                            item.Name.StartsWith("GOP handle/primary/separate", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP profile/count/mirror", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase) ||
-                           item.Name.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase))
+                           item.Name.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("GOP second BLT OK", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("GOP mirror failed", StringComparison.OrdinalIgnoreCase))
             .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C)))
             .ToArray();
         var recommendedMode = modeResults
