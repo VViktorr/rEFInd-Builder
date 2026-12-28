@@ -76,7 +76,7 @@ public sealed class RefindConfigGeneratorTests
     [Fact]
     public void ProfileNameControlCharacters_AreRemovedFromGeneratedComment()
     {
-        var profile = BootProfile.CreateDefault("Gaming\\r\\nuse_nvram true");
+        var profile = BootProfile.CreateDefault("Gaming\r\nuse_nvram true");
 
         var config = _generator.Generate(profile);
 
