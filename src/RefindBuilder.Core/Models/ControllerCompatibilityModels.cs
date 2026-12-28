@@ -7,7 +7,8 @@ public enum ControllerEvidenceLevel
     UsbIdentity,
     VendorDocumentation,
     CommunityReport,
-    HardwareTest
+    HardwareTest,
+    ManualSelection
 }
 
 public enum ControllerCompatibilityStatus
