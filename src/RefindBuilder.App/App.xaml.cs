@@ -1,6 +1,5 @@
 using System.Windows;
 using RefindBuilder.App.ViewModels;
-using RefindBuilder.App.Views;
 using RefindBuilder.Core.Services;
 using RefindBuilder.Infrastructure.Services;
 
