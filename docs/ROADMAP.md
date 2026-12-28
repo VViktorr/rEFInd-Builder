@@ -14,20 +14,24 @@
 - [x] Core unit tests for profile and firmware preflight validation
 - [x] Verify all tests after profile/config implementation
 
-## MVP 0.2 — profile and configuration
+## MVP 0.2 — profile and source integration
 
 - [x] Save, load and edit hardware/boot profiles locally
 - [x] Generate rEFInd configuration preview from a validated profile
 - [x] Export standalone refind.conf with a user-selected path
+- [x] Pin canonical upstream rEFInd source as a separate Git submodule
+- [x] Record exact upstream and controller-research commits in a lock file
+- [x] Verify upstream submodule SHA in Windows CI
 - [ ] Add profile import/export and duplicate/delete workflows
 - [ ] Add more rEFInd settings with typed validation
-- [ ] Integrate pinned upstream rEFInd source as a separate component
+- [ ] Build and verify the pinned rEFInd EFI binary in a dedicated Linux CI job
 - [ ] Controller database and UEFI capability matrix
 - [ ] GOP/EDID diagnostics beyond Windows inventory
+- [ ] Review and port generic controller patches against the pinned upstream source
 
 ## MVP 0.3 — reproducible package
 
-- [ ] Stage EFI payload, configuration and theme assets
+- [ ] Stage EFI payload, configuration, theme assets and writable vars directory
 - [ ] Generate SHA-256 manifest and package report
 - [ ] Export ZIP without writing to a physical disk
 - [ ] Secure Boot trust-chain diagnostics
