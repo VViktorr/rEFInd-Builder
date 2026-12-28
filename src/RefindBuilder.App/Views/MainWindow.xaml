@@ -28,28 +28,11 @@
 
                     <TextBlock Text="WORKSPACE" Foreground="{StaticResource MutedBrush}" FontSize="10"
                                FontWeight="Bold" Margin="4,0,0,12"/>
-                    <Border Background="#292F3B" CornerRadius="9" Padding="12" Margin="0,0,0,7">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="◈" Foreground="{StaticResource AccentBrush}" FontSize="16" Width="28"/>
-                            <TextBlock Text="Przegląd" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
-                    <StackPanel Orientation="Horizontal" Margin="12,10">
-                        <TextBlock Text="▦" Foreground="{StaticResource MutedBrush}" Width="28" FontSize="15"/>
-                        <TextBlock Text="Sprzęt" Foreground="{StaticResource MutedBrush}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="12,10">
-                        <TextBlock Text="▣" Foreground="{StaticResource MutedBrush}" Width="28" FontSize="15"/>
-                        <TextBlock Text="Profile startowe" Foreground="{StaticResource MutedBrush}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="12,10">
-                        <TextBlock Text="◐" Foreground="{StaticResource MutedBrush}" Width="28" FontSize="15"/>
-                        <TextBlock Text="Motywy" Foreground="{StaticResource MutedBrush}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="12,10">
-                        <TextBlock Text="⌁" Foreground="{StaticResource MutedBrush}" Width="28" FontSize="15"/>
-                        <TextBlock Text="Diagnostyka" Foreground="{StaticResource MutedBrush}"/>
-                    </StackPanel>
+                    <Button Content="◈   Przegląd" Click="NavigateOverview_Click" Background="#292F3B" Foreground="{StaticResource TextBrush}" BorderThickness="0" HorizontalContentAlignment="Left" Padding="12" Margin="0,0,0,7" FontWeight="SemiBold"/>
+                    <Button Content="▦   Sprzęt" Click="NavigateHardware_Click" Background="Transparent" Foreground="{StaticResource MutedBrush}" BorderThickness="0" HorizontalContentAlignment="Left" Padding="12" Margin="0,0,0,4"/>
+                    <Button Content="▣   Profile i konfiguracja" Click="NavigateProfiles_Click" Background="Transparent" Foreground="{StaticResource MutedBrush}" BorderThickness="0" HorizontalContentAlignment="Left" Padding="12" Margin="0,0,0,4"/>
+                    <Button Content="▤   Pakiet EFI" Click="NavigatePackage_Click" Background="Transparent" Foreground="{StaticResource MutedBrush}" BorderThickness="0" HorizontalContentAlignment="Left" Padding="12" Margin="0,0,0,4"/>
+                    <Button Content="⌁   Diagnostyka" Click="NavigateDiagnostics_Click" Background="Transparent" Foreground="{StaticResource MutedBrush}" BorderThickness="0" HorizontalContentAlignment="Left" Padding="12" Margin="0,0,0,4"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,20,0,2">
@@ -64,9 +47,9 @@
             </DockPanel>
         </Border>
 
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="WorkspaceScrollViewer" Grid.Column="1" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
             <StackPanel Margin="34,28,34,40">
-                <Grid Margin="0,0,0,28">
+                <Grid x:Name="OverviewSection" Margin="0,0,0,28">
                     <StackPanel>
                         <TextBlock Text="Przegląd systemu" FontSize="28" FontWeight="Bold"/>
                         <TextBlock Text="Sprawdź sprzęt i przygotuj profil startowy rEFInd." 
@@ -125,7 +108,7 @@
                     </Border>
                 </UniformGrid>
 
-                <TextBlock Text="Wykryty sprzęt" FontSize="18" FontWeight="Bold" Margin="0,7,0,13"/>
+                <TextBlock x:Name="HardwareSection" Text="Wykryty sprzęt" FontSize="18" FontWeight="Bold" Margin="0,7,0,13"/>
                 <UniformGrid Columns="2" Margin="0,0,0,18">
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,12,12">
                         <StackPanel>
@@ -158,7 +141,7 @@
                     </Border>
                 </UniformGrid>
 
-                <Border Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,6,0,20">
+                <Border x:Name="ProfilesSection" Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,6,0,20">
                     <StackPanel>
                         <TextBlock Text="Profile startowe i konfiguracja" FontSize="18" FontWeight="Bold"/>
                         <TextBlock Text="Ustaw parametry rEFInd, zapisz profil lokalnie i wygeneruj podgląd refind.conf."
@@ -253,7 +236,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,0,0,20">
+                <Border x:Name="PackageSection" Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,0,0,20">
                     <StackPanel>
                         <TextBlock Text="Pakiet EFI — eksport ZIP" FontSize="18" FontWeight="Bold"/>
                         <TextBlock Text="Wybierz refind_x64.efi rozpakowany z artefaktu GitHub Actions razem z build-info.txt i SHA256SUMS.txt w tym samym folderze. Builder sprawdzi pochodzenie, hash, format PE32+, architekturę x86-64 i sekcję SBAT, a następnie dołączy konfigurację, ikony, licencje i katalog vars."
@@ -283,7 +266,7 @@
                     </StackPanel>
                 </Border>
 
-                <Grid Margin="0,2,0,13">
+                <Grid x:Name="DiagnosticsSection" Margin="0,2,0,13">
                     <TextBlock Text="Weryfikacja i uwagi" FontSize="18" FontWeight="Bold"/>
                     <TextBlock Text="{Binding CompatibilitySummary}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11"/>
                 </Grid>
