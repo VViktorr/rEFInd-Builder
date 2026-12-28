@@ -1,0 +1,73 @@
+using RefindBuilder.Core.Models;
+using RefindBuilder.Core.Services;
+using Xunit;
+
+namespace RefindBuilder.Core.Tests;
+
+public sealed class RefindConfigGeneratorTests
+{
+    private readonly BootProfileValidator _validator = new();
+    private readonly RefindConfigGenerator _generator;
+
+    public RefindConfigGeneratorTests()
+    {
+        _generator = new RefindConfigGenerator(_validator);
+    }
+
+    [Fact]
+    public void DefaultProfile_GeneratesSafeWaitForUserConfiguration()
+    {
+        var config = _generator.Generate(BootProfile.CreateDefault());
+
+        Assert.Contains("timeout 0", config);
+        Assert.Contains("use_nvram false", config);
+        Assert.Contains("scanfor internal,external,optical", config);
+        Assert.Contains("showtools about,reboot", config);
+        Assert.DoesNotContain("default_selection", config);
+    }
+
+    [Fact]
+    public void DisabledTools_GeneratesEmptyShowToolsDirective()
+    {
+        var profile = BootProfile.CreateDefault() with { ShowToolsMenu = false };
+
+        var config = _generator.Generate(profile);
+
+        Assert.Contains("showtools\n", config);
+        Assert.DoesNotContain("showtools about", config);
+    }
+
+    [Fact]
+    public void ScanOptions_OnlyContainSelectedLocations()
+    {
+        var profile = BootProfile.CreateDefault() with
+        {
+            ScanInternal = true,
+            ScanExternal = false,
+            ScanOptical = true
+        };
+
+        var config = _generator.Generate(profile);
+
+        Assert.Contains("scanfor internal,optical", config);
+        Assert.DoesNotContain("scanfor internal,external,optical", config);
+    }
+
+    [Fact]
+    public void OptionalDefaultSelection_IsQuoted()
+    {
+        var profile = BootProfile.CreateDefault() with { DefaultSelection = "Windows Boot Manager" };
+
+        var config = _generator.Generate(profile);
+
+        Assert.Contains("default_selection \"Windows Boot Manager\"", config);
+    }
+
+    [Fact]
+    public void InvalidProfile_IsRejectedBeforeGeneration()
+    {
+        var profile = BootProfile.CreateDefault() with { DefaultSelection = "Windows\nuse_nvram true" };
+
+        Assert.Throws<InvalidOperationException>(() => _generator.Generate(profile));
+    }
+}
