@@ -204,7 +204,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryZipPath, outputPath, overwrite: true);
 
-            var includedFileCount = EnumerateFilesSafely(packageRoot, cancellationToken).Count() + 1;
+            var includedFileCount = EnumerateFilesSafely(packageRoot, cancellationToken).Count();
             return new EfiPackageBuildResult(
                 outputPath,
                 CalculateSha256(outputPath),
