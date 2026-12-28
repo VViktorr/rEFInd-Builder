@@ -1,0 +1,21 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test output
+[Tt]est[Rr]esult*/
+coverage/
+
+# Local artifacts
+artifacts/
+*.zip
+*.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
