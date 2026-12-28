@@ -194,9 +194,10 @@
                                 <TextBlock Text="Nazwa elementu menu rEFInd. Po ustawieniu i timeout większym od 0 może uruchomić się automatycznie."
                                            Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
-                                <TextBlock Text="THEME ID" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBox Text="{Binding ThemeId, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,4" Padding="9"/>
-                                <TextBlock Text="Na tym etapie Theme ID jest zapisywany w profilu; paczka plików motywu będzie dodana później."
+                                <TextBlock Text="MOTYW rEFInd" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding ThemeId}"
+                                          Margin="0,6,0,4" MinHeight="34" VerticalContentAlignment="Center"/>
+                                <TextBlock Text="default — standardowe ikony i wygląd. snowy — upstreamowy motyw z własnym banerem i ikonami."
                                            Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
                             </StackPanel>
 
