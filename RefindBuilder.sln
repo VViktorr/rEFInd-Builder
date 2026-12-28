@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RefindBuilder.App", "src\Re
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RefindBuilder.Core.Tests", "tests\RefindBuilder.Core.Tests\RefindBuilder.Core.Tests.csproj", "{03A50DB2-9A96-4C6B-9C26-8F8A8D8D0004}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RefindBuilder.Infrastructure.Tests", "tests\RefindBuilder.Infrastructure.Tests\RefindBuilder.Infrastructure.Tests.csproj", "{03A50DB2-9A96-4C6B-9C26-8F8A8D8D0005}"
+EndProject
 Global
   GlobalSection(SolutionConfigurationPlatforms) = preSolution
     Debug|Any CPU = Debug|Any CPU
@@ -32,5 +34,9 @@ Global
     {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0004}.Debug|Any CPU.Build.0 = Debug|Any CPU
     {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0004}.Release|Any CPU.ActiveCfg = Release|Any CPU
     {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0004}.Release|Any CPU.Build.0 = Release|Any CPU
+    {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {03A50DB2-9A96-4C6B-9C26-8F8A8D8D0005}.Release|Any CPU.Build.0 = Release|Any CPU
   EndGlobalSection
 EndGlobal
