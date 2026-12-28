@@ -10,6 +10,8 @@ using RefindBuilder.Core.Services;
 
 namespace RefindBuilder.App.ViewModels;
 
+public sealed record PatriotSettingOption<T>(string Label, T Value);
+
 public sealed class DashboardViewModel : INotifyPropertyChanged
 {
     private readonly IHardwareProbe _hardwareProbe;
@@ -66,6 +68,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _diagnosticModeSummary = string.Empty;
     private string _diagnosticDisplaySummary = "Najpierw wykonaj skanowanie Windows, a potem zaimportuj raport GOP/EDID z Patriot 6.3.";
     private string _diagnosticEvidenceText = string.Empty;
+    private PatriotControllerMode _selectedPatriotControllerMode = PatriotControllerMode.AsyncWithLed;
+    private PatriotBootDisplayMode _selectedPatriotBootDisplay = PatriotBootDisplayMode.MonitorDisplayPort;
+    private PatriotTimeoutPreset _selectedPatriotTimeoutPreset = PatriotTimeoutPreset.UseRefindConfig;
+    private bool _patriotControllerLogging = true;
+    private bool _patriotTelevisionUhd = true;
+    private bool _patriotAutoSwitchDisplay = true;
 
     public DashboardViewModel(
         IHardwareProbe hardwareProbe,
@@ -140,6 +148,38 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public ObservableCollection<string> ControllerChoices { get; } = ["Xbox Controller", "8BitDo Ultimate 2 (Patriot 6.3 reference)", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler"];
     public ObservableCollection<BootProfile> Profiles { get; } = [];
     public IReadOnlyList<string> ThemeOptions { get; } = ["default", "snowy"];
+    public IReadOnlyList<PatriotSettingOption<PatriotControllerMode>> PatriotControllerModeOptions { get; } =
+    [
+        new("OFF — wyłączony", PatriotControllerMode.Disabled),
+        new("F1 — synchroniczny 3 ms", PatriotControllerMode.Sync3Ms),
+        new("F2 — synchroniczny 3 ms + LED", PatriotControllerMode.Sync3MsWithLed),
+        new("F3 — synchroniczny 25 ms + LED", PatriotControllerMode.Sync25MsWithLed),
+        new("F4 — synchroniczny 100 ms + LED", PatriotControllerMode.Sync100MsWithLed),
+        new("F5 — asynchroniczny", PatriotControllerMode.Async),
+        new("F6 — asynchroniczny + LED", PatriotControllerMode.AsyncWithLed)
+    ];
+    public IReadOnlyList<PatriotSettingOption<PatriotBootDisplayMode>> PatriotBootDisplayOptions { get; } =
+    [
+        new("Automatyka firmware", PatriotBootDisplayMode.FirmwareDefault),
+        new("Monitor DisplayPort", PatriotBootDisplayMode.MonitorDisplayPort),
+        new("Telewizor HDMI Full HD", PatriotBootDisplayMode.TelevisionFullHd),
+        new("Telewizor HDMI 4K", PatriotBootDisplayMode.TelevisionUhd)
+    ];
+    public IReadOnlyList<PatriotSettingOption<PatriotTimeoutPreset>> PatriotTimeoutOptions { get; } =
+    [
+        new("Timeout z refind.conf", PatriotTimeoutPreset.UseRefindConfig),
+        new("5 sekund", PatriotTimeoutPreset.FiveSeconds),
+        new("10 sekund", PatriotTimeoutPreset.TenSeconds),
+        new("20 sekund", PatriotTimeoutPreset.TwentySeconds),
+        new("30 sekund", PatriotTimeoutPreset.ThirtySeconds),
+        new("60 sekund", PatriotTimeoutPreset.SixtySeconds)
+    ];
+    public PatriotControllerMode SelectedPatriotControllerMode { get => _selectedPatriotControllerMode; set => SetProperty(ref _selectedPatriotControllerMode, value); }
+    public PatriotBootDisplayMode SelectedPatriotBootDisplay { get => _selectedPatriotBootDisplay; set => SetProperty(ref _selectedPatriotBootDisplay, value); }
+    public PatriotTimeoutPreset SelectedPatriotTimeoutPreset { get => _selectedPatriotTimeoutPreset; set => SetProperty(ref _selectedPatriotTimeoutPreset, value); }
+    public bool PatriotControllerLogging { get => _patriotControllerLogging; set => SetProperty(ref _patriotControllerLogging, value); }
+    public bool PatriotTelevisionUhd { get => _patriotTelevisionUhd; set => SetProperty(ref _patriotTelevisionUhd, value); }
+    public bool PatriotAutoSwitchDisplay { get => _patriotAutoSwitchDisplay; set => SetProperty(ref _patriotAutoSwitchDisplay, value); }
 
     public bool IsScanning
     {
@@ -631,6 +671,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         ScanExternal = profile.ScanExternal;
         ScanOptical = profile.ScanOptical;
         SelectedControllerChoice = profile.SelectedControllerName;
+        var patriot = profile.Patriot63 ?? Patriot63Settings.CreateDefault();
+        SelectedPatriotControllerMode = patriot.ControllerMode;
+        SelectedPatriotBootDisplay = patriot.BootDisplay;
+        SelectedPatriotTimeoutPreset = patriot.TimeoutPreset;
+        PatriotControllerLogging = patriot.ControllerLogging;
+        PatriotTelevisionUhd = patriot.TelevisionUhd;
+        PatriotAutoSwitchDisplay = patriot.AutoSwitchDisplayOnControllerActivity;
     }
 
     private bool TryBuildProfile(out BootProfile profile, out string error)
@@ -656,7 +703,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             ScanInternal,
             ScanExternal,
             ScanOptical,
-            SelectedControllerChoice.Trim());
+            SelectedControllerChoice.Trim(),
+            new Patriot63Settings(
+                SelectedPatriotControllerMode,
+                SelectedPatriotTimeoutPreset,
+                PatriotControllerLogging,
+                PatriotTelevisionUhd,
+                SelectedPatriotBootDisplay,
+                PatriotAutoSwitchDisplay));
 
         var validation = _profileValidator.Validate(profile);
         if (!validation.IsValid)
