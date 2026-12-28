@@ -181,12 +181,12 @@ public sealed class UefiDiagnosticReportParser
             events.Length,
             init?.A,
             init?.B,
-            mode is null ? null : checked((int)mode.B),
-            mode is null ? null : checked((int)mode.C),
-            counters is null ? null : checked((int)counters.A),
-            counters is null ? null : checked((int)counters.B),
-            losses is null ? null : checked((int)losses.A),
-            losses is null ? null : checked((int)losses.C),
+            mode is null ? null : ToInt(mode.B),
+            mode is null ? null : ToInt(mode.C),
+            counters is null ? null : ToInt(counters.A),
+            counters is null ? null : ToInt(counters.B),
+            losses is null ? null : ToInt(losses.A),
+            losses is null ? null : ToInt(losses.C),
             asyncStart is null ? null : asyncStart.A == 0,
             mode is null ? null : $"F{mode.A}",
             findings,
@@ -204,6 +204,8 @@ public sealed class UefiDiagnosticReportParser
         using var reader = new StreamReader(stream, Encoding.UTF8, true);
         return reader.ReadToEnd();
     }
+
+    private static int ToInt(ulong value) => value > int.MaxValue ? int.MaxValue : (int)value;
 
     private static ulong ParseHex(string value) =>
         ulong.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
