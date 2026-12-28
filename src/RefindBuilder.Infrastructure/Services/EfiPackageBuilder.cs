@@ -90,6 +90,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         var configText = _configGenerator.Generate(request.Profile);
         var efiInfo = InspectEfiImage(efiPath);
         var efiSha256 = CalculateSha256(efiPath);
+        var provenance = VerifyBuildArtifactProvenance(efiPath, efiSha256, lockedCommit);
 
         var iconsSource = Path.Combine(assetsPath, "icons");
         EnsureRequiredAssets(assetsPath, iconsSource);
@@ -153,6 +154,11 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             Directory.CreateDirectory(Path.GetDirectoryName(lockDestination)!);
             File.Copy(Path.Combine(assetsPath, "refind.lock.json"), lockDestination, overwrite: false);
 
+            var provenanceDirectory = Path.Combine(packageRoot, "provenance");
+            Directory.CreateDirectory(provenanceDirectory);
+            File.Copy(provenance.BuildInfoPath, Path.Combine(provenanceDirectory, "build-info.txt"), overwrite: false);
+            File.Copy(provenance.ChecksumsPath, Path.Combine(provenanceDirectory, "SHA256SUMS.txt"), overwrite: false);
+
             File.WriteAllText(
                 Path.Combine(packageRoot, "PACKAGE-NOTES.txt"),
                 BuildPackageNotes(request.Profile, request.UpstreamCommit, efiInfo),
@@ -166,6 +172,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
                 request.UpstreamCommit,
                 efiSha256,
                 efiInfo,
+                provenance,
                 cancellationToken);
 
             File.WriteAllText(
@@ -251,6 +258,101 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         }
 
         return commit;
+    }
+
+    private static EfiBuildProvenance VerifyBuildArtifactProvenance(
+        string efiPath,
+        string actualEfiSha256,
+        string expectedUpstreamCommit)
+    {
+        var artifactDirectory = Path.GetDirectoryName(efiPath)
+            ?? throw new InvalidDataException("Nie można ustalić katalogu artefaktu EFI.");
+        var buildInfoPath = Path.Combine(artifactDirectory, "build-info.txt");
+        var checksumsPath = Path.Combine(artifactDirectory, "SHA256SUMS.txt");
+
+        if (!File.Exists(buildInfoPath) || !File.Exists(checksumsPath))
+        {
+            throw new FileNotFoundException(
+                "Wybierz refind_x64.efi rozpakowany razem z build-info.txt i SHA256SUMS.txt z artefaktu GitHub Actions.");
+        }
+
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in File.ReadLines(buildInfoPath))
+        {
+            var separator = line.IndexOf('=');
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            var key = line[..separator].Trim();
+            var value = line[(separator + 1)..].Trim();
+            if (!values.TryAdd(key, value))
+            {
+                throw new InvalidDataException($"build-info.txt zawiera powtórzony klucz '{key}'.");
+            }
+        }
+
+        string Required(string key) =>
+            values.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
+                ? value
+                : throw new InvalidDataException($"build-info.txt nie zawiera pola '{key}'.");
+
+        if (!string.Equals(Required("artifact"), "refind_x64.efi", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Artefakt nie został oznaczony jako refind_x64.efi.");
+        }
+
+        if (!string.Equals(Required("architecture"), "x86_64", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Raport builda nie potwierdza architektury x86_64.");
+        }
+
+        if (!string.Equals(Required("installed"), "false", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Raport builda nie może wskazywać operacji instalacyjnej.");
+        }
+
+        if (!string.Equals(Required("signed"), "false", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Ten etap obsługuje wyłącznie niepodpisany artefakt CI; podpisywanie ma osobny proces.");
+        }
+
+        var reportedUpstreamCommit = Required("upstream_commit");
+        if (!string.Equals(reportedUpstreamCommit, expectedUpstreamCommit, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Commit upstream w build-info.txt nie zgadza się z refind.lock.json.");
+        }
+
+        var builderCommit = Required("builder_commit");
+        if (!CommitPattern.IsMatch(builderCommit))
+        {
+            throw new InvalidDataException("build-info.txt zawiera nieprawidłowy builder_commit.");
+        }
+
+        var reportedSha256 = Required("sha256");
+        if (!string.Equals(reportedSha256, actualEfiSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("SHA-256 pliku EFI nie zgadza się z build-info.txt.");
+        }
+
+        var checksumMatched = File.ReadLines(checksumsPath).Any(line =>
+        {
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length >= 2 &&
+                   parts[^1].Replace('\\', '/').EndsWith("refind_x64.efi", StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(parts[0], actualEfiSha256, StringComparison.OrdinalIgnoreCase);
+        });
+
+        if (!checksumMatched)
+        {
+            throw new InvalidDataException("SHA256SUMS.txt nie potwierdza wybranego pliku refind_x64.efi.");
+        }
+
+        return new EfiBuildProvenance(
+            buildInfoPath,
+            checksumsPath,
+            builderCommit);
     }
 
     private static void EnsureRequiredAssets(string assetsPath, string iconsSource)
@@ -371,6 +473,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         string upstreamCommit,
         string efiSha256,
         EfiImageInfo efiInfo,
+        EfiBuildProvenance provenance,
         CancellationToken cancellationToken)
     {
         var files = new List<object>();
@@ -407,6 +510,13 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             {
                 repository = "https://git.code.sf.net/p/refind/code",
                 commit = upstreamCommit
+            },
+            buildProvenance = new
+            {
+                builderCommit = provenance.BuilderCommit,
+                sha256ManifestMatched = true,
+                buildInfoMatched = true,
+                sourceArtifactSigned = false
             },
             efiBinary = new
             {
@@ -533,4 +643,9 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
     }
 
     private sealed record EfiImageInfo(bool HasSbatSection);
+
+    private sealed record EfiBuildProvenance(
+        string BuildInfoPath,
+        string ChecksumsPath,
+        string BuilderCommit);
 }
