@@ -14,6 +14,11 @@ public sealed record DisplayCorrelationResult(
     int GopHandleCount,
     bool HasSeparateGopBuffer,
     bool MirrorBlitObserved,
+    bool HasDisplayPort,
+    bool HasHdmi,
+    bool HasUhdMode,
+    bool CanRecommendAutoSwitch,
+    int MatchedWindowsDisplayCount,
     IReadOnlyList<DisplayCorrelationItem> Matches,
     IReadOnlyList<string> Recommendations);
 
@@ -61,6 +66,20 @@ public sealed class DisplayCorrelationAnalyzer
                     : $"Dopasowano po identyfikatorze producenta i produktu; Windows DeviceId: {match.DeviceId ?? "brak"}.");
         }).ToArray();
 
+        var hasDisplayPort = windowsDisplays.Any(item =>
+            string.Equals(item.ConnectionType, "DisplayPort", StringComparison.OrdinalIgnoreCase));
+        var hasHdmi = windowsDisplays.Any(item =>
+            string.Equals(item.ConnectionType, "HDMI", StringComparison.OrdinalIgnoreCase));
+        var hasUhdMode = observations.Any(item =>
+            item.Event.StartsWith("GOP index/mask FHD UW UHD/format", StringComparison.OrdinalIgnoreCase) &&
+            (item.Value2 & 4) != 0) ||
+            observations.Any(item =>
+                item.Event.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase) &&
+                item.Value1 >= 3840 && item.Value2 >= 2160);
+        var matchedCount = matches.Count(item =>
+            !item.WindowsMatch.StartsWith("Brak dokładnego", StringComparison.OrdinalIgnoreCase));
+        var canRecommendAutoSwitch = matchedCount >= 2 && hasDisplayPort && hasHdmi;
+
         var recommendations = new List<string>();
         if (windowsDisplays.Count > 1 && edidEvents.Length == 0)
             recommendations.Add("Windows widzi kilka ekranów, ale log UEFI nie zawiera EDID. Uruchom test Patriot F10, a następnie osobne testy DP/HDMI.");
@@ -76,6 +95,10 @@ public sealed class DisplayCorrelationAnalyzer
         else if (windowsDisplays.Count > 1)
             recommendations.Add("Sama obecność kilku ekranów w Windows nie potwierdza wielu wyjść GOP. Nie włączaj klonowania bez testu UEFI.");
 
+        if (canRecommendAutoSwitch)
+            recommendations.Add("Windows i UEFI potwierdzają co najmniej dwa dopasowane ekrany na DP i HDMI. Można wstępnie ustawić start na DP i automatyczne przełączanie TV po aktywności odbiornika; sprawdź oba wyjścia testem pasów.");
+        if (hasUhdMode)
+            recommendations.Add("GOP/EDID zgłasza tryb 3840×2160. Można włączyć preferencję TV 4K, ale należy potwierdzić obraz testem HDMI 4K.");
         if (mirrorFailed)
             recommendations.Add("Log zawiera błąd kopiowania obrazu GOP. Wyłącz automatyczne klonowanie dla tego zestawu i używaj testowanego wyjścia pojedynczego.");
         else if (mirrorBlit)
@@ -90,6 +113,11 @@ public sealed class DisplayCorrelationAnalyzer
             gopEvents.Length,
             separate,
             mirrorBlit && !mirrorFailed,
+            hasDisplayPort,
+            hasHdmi,
+            hasUhdMode,
+            canRecommendAutoSwitch,
+            matchedCount,
             matches,
             recommendations);
     }
