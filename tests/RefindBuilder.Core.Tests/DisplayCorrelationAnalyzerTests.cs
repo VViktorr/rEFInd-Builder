@@ -1,0 +1,86 @@
+using RefindBuilder.Core.Models;
+using RefindBuilder.Core.Services;
+using Xunit;
+
+namespace RefindBuilder.Core.Tests;
+
+public sealed class DisplayCorrelationAnalyzerTests
+{
+    private readonly DisplayCorrelationAnalyzer _analyzer = new();
+
+    [Fact]
+    public void MatchesUefiEdidToWindowsMonitorByManufacturerAndProductCode()
+    {
+        var windows = Snapshot(
+            new DisplayInfo("LG TV", "DISPLAY\\LGD1234", true, "LGD", "C0A0", "123", "HDMI", true));
+        var uefi = Report(
+            new UefiDisplayObservation("EDID vendor/product/bytes", 12516, 0xC0A0, 128));
+
+        var result = _analyzer.Analyze(windows, uefi);
+
+        Assert.Single(result.Matches);
+        Assert.Contains("LG TV", result.Matches[0].WindowsMatch);
+        Assert.Contains("HDMI", result.Matches[0].WindowsMatch);
+    }
+
+    [Fact]
+    public void DoesNotClaimWindowsDisplayIsUefiCompatibleWhenEdidIsMissing()
+    {
+        var windows = Snapshot(
+            new DisplayInfo("Monitor DP", "DISPLAY\\ABC0001", true, "ABC", "0001", null, "DisplayPort", true),
+            new DisplayInfo("TV HDMI", "DISPLAY\\DEF0002", true, "DEF", "0002", null, "HDMI", true));
+
+        var result = _analyzer.Analyze(windows, Report());
+
+        Assert.Equal(2, result.WindowsDisplayCount);
+        Assert.Equal(0, result.UefiEdidCount);
+        Assert.Contains(result.Recommendations, item => item.Contains("osobne testy DP/HDMI"));
+        Assert.DoesNotContain(result.Recommendations, item => item.Contains("klonowania") && item.Contains("można"));
+    }
+
+    [Fact]
+    public void RequiresSeparateGopEvidenceBeforeSuggestingMirrorTest()
+    {
+        var uefi = Report(
+            new UefiDisplayObservation("GOP handle/primary/separate", 1, 1, 0),
+            new UefiDisplayObservation("GOP handle/primary/separate", 2, 0, 1));
+
+        var result = _analyzer.Analyze(Snapshot(), uefi);
+
+        Assert.True(result.HasSeparateGopBuffer);
+        Assert.Contains(result.Recommendations, item => item.Contains("osobny test klonowania"));
+        Assert.False(result.MirrorBlitObserved);
+    }
+
+    [Fact]
+    public void ReportsMirrorFailureAndDoesNotRecommendAutomaticCloning()
+    {
+        var uefi = Report(
+            new UefiDisplayObservation("GOP handle/primary/separate", 2, 0, 1),
+            new UefiDisplayObservation("GOP mirror failed", 0, 0, 0));
+
+        var result = _analyzer.Analyze(Snapshot(), uefi);
+
+        Assert.Contains(result.Recommendations, item => item.Contains("Wyłącz automatyczne klonowanie"));
+        Assert.False(result.MirrorBlitObserved);
+    }
+
+    private static UefiDiagnosticReport Report(params UefiDisplayObservation[] displays) =>
+        new(
+            "test.zip", string.Empty, string.Empty, 0,
+            null, null, null, null, null, null, null, null, null,
+            null, null, Array.Empty<UefiControllerModeResult>(), displays,
+            Array.Empty<UefiDiagnosticFinding>(), Array.Empty<string>());
+
+    private static HardwareSnapshot Snapshot(params DisplayInfo[] displays) =>
+        new(
+            DateTimeOffset.UtcNow,
+            new HostInfo("test", "Windows", "x64"),
+            new CpuInfo("CPU", 8, 16),
+            new FirmwareInfo(FirmwareBootMode.Uefi, SecureBootState.Disabled, "test"),
+            Array.Empty<GraphicsAdapterInfo>(),
+            displays,
+            Array.Empty<ControllerInfo>(),
+            Array.Empty<UsbDeviceInfo>(),
+            Array.Empty<string>());
+}
