@@ -31,7 +31,9 @@ public sealed class ControllerCompatibilityCatalogTests
         {
             new ControllerCatalogEntry("Tested gamepad", "045E", "028E", "USB",
                 ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.HardwareTest,
-                "Tested successfully in target UEFI.")
+                "Tested successfully in target UEFI.",
+                "https://example.org/test-report", "Example motherboard / controller", "UEFI 2.8.1",
+                new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero))
         });
 
         var result = catalog.Match("045e", "028E");
@@ -50,7 +52,8 @@ public sealed class ControllerCompatibilityCatalogTests
                 "Community report."),
             new ControllerCatalogEntry("Lab-tested gamepad", "045E", "028E", "USB",
                 ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.HardwareTest,
-                "Verified on target firmware.")
+                "Verified on target firmware.", "https://example.org/lab-report",
+                "Test bench A", "UEFI 2.8.1", new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero))
         });
 
         var result = catalog.Match("045E", "028E");
@@ -58,7 +61,25 @@ public sealed class ControllerCompatibilityCatalogTests
         Assert.Equal(ControllerEvidenceLevel.HardwareTest, result.Evidence);
         Assert.Equal("Lab-tested gamepad", result.CatalogName);
         Assert.True(result.IsConfirmed);
-        Assert.Equal("Verified on target firmware.", result.Explanation);
+        Assert.Contains("Verified on target firmware.", result.Explanation);
+        Assert.Contains("Test bench A", result.Explanation);
+    }
+
+    [Fact]
+    public void HardwareTestLabelWithoutTraceableTestContext_RemainsUnknown()
+    {
+        var catalog = new ControllerCompatibilityCatalog(new[]
+        {
+            new ControllerCatalogEntry("Unsubstantiated gamepad", "045E", "028E", "USB",
+                ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.HardwareTest,
+                "No test report attached.")
+        });
+
+        var result = catalog.Match("045E", "028E");
+
+        Assert.Equal(ControllerCompatibilityStatus.Unknown, result.Status);
+        Assert.False(result.IsConfirmed);
+        Assert.Contains("brakuje pełnego kontekstu testu", result.Explanation);
     }
 
     [Fact]
@@ -107,5 +128,7 @@ public sealed class ControllerCompatibilityCatalogTests
 
     private static ControllerCatalogEntry Entry(ControllerCompatibilityStatus status) =>
         new("Example gamepad", "045E", "028E", "USB", status,
-            ControllerEvidenceLevel.HardwareTest, "Hardware test record.");
+            ControllerEvidenceLevel.HardwareTest, "Hardware test record.",
+            "https://example.org/test-report", "Example test platform", "UEFI 2.8.1",
+            new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero));
 }
