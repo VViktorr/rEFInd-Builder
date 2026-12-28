@@ -146,6 +146,8 @@
                             <TextBlock Text="KONTROLERY" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding ControllerSummary}" FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap"/>
                             <TextBlock Text="Windows HID/XInput ≠ potwierdzona obsługa UEFI" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,8,0,0"/>
+                            <ComboBox ItemsSource="{Binding ControllerChoices}" SelectedItem="{Binding SelectedControllerChoice, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" IsTextSearchEnabled="True" MinHeight="32" Margin="0,10,0,0" ToolTip="Wybór ręczny nie potwierdza zgodności UEFI"/>
+                            <TextBlock Text="{Binding ControllerAssessment}" Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,0"/>
                         </StackPanel>
                     </Border>
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,0,12">
