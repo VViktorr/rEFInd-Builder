@@ -106,9 +106,10 @@ public sealed class UefiDiagnosticReportParser
             .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C)))
             .ToArray();
         var recommendedMode = modeResults
-            .Where(item => item.ValidPackets > 0)
-            .OrderBy(item => item.Errors + item.DroppedSamples + item.UnknownPackets)
+            .Where(item => item.ValidPackets > 0 && item.Reads > 0)
+            .OrderByDescending(item => (double)item.ValidPackets / item.Reads)
             .ThenByDescending(item => item.ValidPackets)
+            .ThenBy(item => item.Errors + item.Timeouts + item.DroppedSamples + item.UnknownPackets)
             .ThenBy(item => item.Async)
             .Select(item => $"F{item.Mode}")
             .FirstOrDefault();
