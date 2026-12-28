@@ -27,6 +27,11 @@ public sealed record HostInfo(
     string OperatingSystem,
     string Architecture);
 
+public sealed record CpuInfo(
+    string Name,
+    int? PhysicalCores,
+    int? LogicalProcessors);
+
 public sealed record FirmwareInfo(
     FirmwareBootMode BootMode,
     SecureBootState SecureBoot,
@@ -42,6 +47,13 @@ public sealed record DisplayInfo(
     string? DeviceId,
     bool IsConnected);
 
+public sealed record UsbDeviceInfo(
+    string Name,
+    string DeviceInstanceId,
+    string? VendorId,
+    string? ProductId,
+    bool IsControllerCandidate);
+
 public sealed record ControllerInfo(
     string Name,
     string? DeviceId,
@@ -52,8 +64,10 @@ public sealed record ControllerInfo(
 public sealed record HardwareSnapshot(
     DateTimeOffset CapturedAt,
     HostInfo Host,
+    CpuInfo Cpu,
     FirmwareInfo Firmware,
     IReadOnlyList<GraphicsAdapterInfo> GraphicsAdapters,
     IReadOnlyList<DisplayInfo> Displays,
     IReadOnlyList<ControllerInfo> Controllers,
+    IReadOnlyList<UsbDeviceInfo> UsbDevices,
     IReadOnlyList<string> DetectionWarnings);
