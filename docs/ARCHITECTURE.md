@@ -25,8 +25,11 @@ The Windows inventory is evidence about what Windows can see. It is not evidence
 - refind.conf is generated as text in Core. The WPF layer shows the preview and asks the user where to save it.
 - A generated configuration is not a bootable package. Theme identifiers currently remain profile metadata until the package builder stages the referenced theme assets.
 
-## Planned rEFInd integration
+## Upstream and hardware-specific research
 
-The upstream rEFInd source will be integrated as a separately pinned component with its own patch history. The Windows application must not silently fork, copy, or patch the user's existing XInput repository.
+- The canonical upstream rEFInd repository is SourceForge. It is pinned as a Git submodule at third_party/refind and its exact commit is duplicated in third_party/refind.lock.json.
+- Windows CI checks out submodules recursively and verifies the checked-out SHA against the lock file. This is source pinning only: the current Windows job does not compile rEFInd's C/UEFI binary and the WPF application does not yet package it.
+- The separate VViktorr/rEFInd-XInput-Pad project is recorded as a commit-pinned research reference only. Patriot 6.4 includes a specific hardware setup and custom installer/MOK workflow; it is not vendored, built, or treated as a general-purpose controller driver.
+- Any future controller code port must be reviewed as a patch against the pinned upstream tree, preserve source-file licensing, isolate device-specific assumptions and include hardware validation evidence.
 
-The builder will eventually stage a reproducible package containing the rEFInd EFI payload, generated configuration, selected assets and a SHA-256 manifest. The package builder is not enabled in this milestone.
+The eventual package builder will stage the rEFInd EFI payload, generated configuration, selected assets, writable vars directory and a SHA-256 manifest. Installation features remain a separate milestone.
