@@ -61,7 +61,7 @@ public sealed class ControllerCompatibilityCatalog
             ? $"{strongest.EvidenceNote} Test: {strongest.TestedPlatform}; firmware: {strongest.TestedFirmware}; data: {strongest.TestedAt:yyyy-MM-dd}; źródło: {strongest.EvidenceReference}."
             : strongest.Evidence == ControllerEvidenceLevel.HardwareTest
                 ? $"Wpis {strongest.Name} ma etykietę HardwareTest, ale brakuje pełnego kontekstu testu (źródło, platforma, firmware i data). Status pozostaje nieznany. {strongest.EvidenceNote}"
-                : $"Rozpoznano {strongest.Name}, ale dowód ({strongest.Evidence}) nie potwierdza działania w UEFI. {strongest.EvidenceNote}";
+                : $"Rozpoznano {strongest.Name}, ale dowód ({strongest.Evidence}) nie potwierdza działania w UEFI. {strongest.EvidenceNote} Źródło: {strongest.EvidenceReference ?? "brak"}."; 
 
         return new ControllerCompatibilityMatch(status, strongest.Evidence, strongest.Name, explanation);
     }
