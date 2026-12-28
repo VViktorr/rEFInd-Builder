@@ -11,7 +11,8 @@ public sealed record BootProfile(
     string DefaultSelection = "",
     bool ScanInternal = true,
     bool ScanExternal = true,
-    bool ScanOptical = true)
+    bool ScanOptical = true,
+    string SelectedControllerName = "")
 {
     public static BootProfile CreateDefault(string name = "Default profile") =>
         new(
