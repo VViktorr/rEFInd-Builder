@@ -16,7 +16,7 @@ public sealed class Patriot63ConfigGeneratorTests
             PatriotTimeoutPreset.UseRefindConfig,
             ControllerLogging: true,
             TelevisionUhd: true,
-            PatriotBootDisplayMode.MonitorDisplayPort,
+            BootDisplay: PatriotBootDisplayMode.MonitorDisplayPort,
             AutoSwitchDisplayOnControllerActivity: true);
 
         var bytes = _generator.Generate(settings);
@@ -33,7 +33,7 @@ public sealed class Patriot63ConfigGeneratorTests
             PatriotTimeoutPreset.TenSeconds,
             ControllerLogging: false,
             TelevisionUhd: false,
-            PatriotBootDisplayMode.TelevisionFullHd,
+            BootDisplay: PatriotBootDisplayMode.TelevisionFullHd,
             AutoSwitchDisplayOnControllerActivity: false);
 
         var bytes = _generator.Generate(settings);
