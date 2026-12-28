@@ -33,7 +33,9 @@ The separate Linux workflow uses the upstream GNU-EFI build target to produce re
 - SHA256SUMS.txt
 - build-info.txt with upstream SHA and toolchain details
 
-Download the artifact from the corresponding GitHub Actions run. It is an unsigned development artifact, not a Secure Boot-ready release, tested hardware image or complete EFI package. Do not copy it to a live ESP simply because CI compiled it successfully.
+Download and extract all three files into the same folder. The WPF package builder requires the matching build-info.txt and SHA256SUMS.txt next to refind_x64.efi, checks the reported hashes and source lock, and rejects a different or mismatched binary. This metadata check is useful for reproducibility but is not a cryptographic attestation or signature verification.
+
+The output EFI artifact is unsigned. Do not copy it to a live ESP simply because CI compiled it successfully.
 
 Do not advance the upstream pin simply by following master. Review the upstream commit, update the gitlink and lock file together, and keep the change in its own commit.
 
@@ -51,6 +53,17 @@ The JSON repository validates every profile before writing and uses a temporary 
 
 The Core project validates a BootProfile before generating refind.conf. The application displays the generated content and exports it only after the user chooses a destination. Exporting the text file does not install rEFInd or write to an EFI System Partition.
 
+## Offline ZIP staging
+
+The package builder accepts only the matching unsigned x64 CI artifact files. It verifies the PE32+ x86-64 EFI application format, the EFI Application subsystem, upstream lock and SHA-256 metadata, then stages:
+- EFI/refind/refind_x64.efi and generated refind.conf
+- Upstream icons and their license notices
+- An optional selected upstream theme
+- vars/ with a note that rEFInd-specific runtime state requires a writable filesystem
+- A package manifest and SHA256SUMS.txt
+
+The EFI signature status remains not verified. The ZIP is not an installer. It creates no NVRAM entry and performs no USB/ESP writes.
+
 ## Current MVP scope
 
-The dashboard performs read-only hardware discovery. The profile editor manages local settings and a standalone configuration file. The pinned upstream source now builds in CI, but packaging, Secure Boot trust handling and any disk/firmware installation operation remain separate milestones.
+The dashboard performs read-only hardware discovery. The profile editor manages local settings. The staging exporter produces a reproducible file archive. Secure Boot signing/trust validation, device compatibility testing and any disk/firmware installation operation remain separate milestones.
