@@ -41,6 +41,37 @@ public sealed class ControllerCompatibilityCatalogTests
     }
 
     [Fact]
+    public void HardwareTest_TakesPrecedenceOverCommunityReportRegardlessOfEntryOrder()
+    {
+        var catalog = new ControllerCompatibilityCatalog(new[]
+        {
+            new ControllerCatalogEntry("Community gamepad", "045E", "028E", "USB",
+                ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.CommunityReport,
+                "Community report."),
+            new ControllerCatalogEntry("Lab-tested gamepad", "045E", "028E", "USB",
+                ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.HardwareTest,
+                "Verified on target firmware.")
+        });
+
+        var result = catalog.Match("045E", "028E");
+
+        Assert.Equal(ControllerEvidenceLevel.HardwareTest, result.Evidence);
+        Assert.Equal("Lab-tested gamepad", result.CatalogName);
+        Assert.True(result.IsConfirmed);
+        Assert.Equal("Verified on target firmware.", result.Explanation);
+    }
+
+    [Fact]
+    public void ManualSelection_CannotBeInsertedAsCatalogEvidence()
+    {
+        var entry = new ControllerCatalogEntry("Manually selected", "045E", "028E", "USB",
+            ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.ManualSelection,
+            "Selected by user.");
+
+        Assert.Throws<ArgumentException>(() => new ControllerCompatibilityCatalog(new[] { entry }));
+    }
+
+    [Fact]
     public void MissingOrMalformedIds_ReturnUnknown()
     {
         var catalog = new ControllerCompatibilityCatalog(Array.Empty<ControllerCatalogEntry>());
