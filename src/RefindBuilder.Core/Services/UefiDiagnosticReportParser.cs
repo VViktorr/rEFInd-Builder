@@ -9,7 +9,7 @@ public sealed record UefiDiagnosticFinding(string Severity, string Title, string
 
 public sealed record UefiControllerModeResult(int Mode, int Reads, int ValidPackets, int Timeouts, int Errors, int UnknownPackets, int IdleReads, int DroppedSamples, bool Async, bool? AsyncStarted);
 
-public sealed record UefiDisplayObservation(string Event, int Index, int Value1, int Value2, int Value3);
+public sealed record UefiDisplayObservation(string Event, int Value1, int Value2, int Value3);
 
 public sealed record UefiDiagnosticReport(
     string SourceFile,
@@ -100,9 +100,10 @@ public sealed class UefiDiagnosticReportParser
                            item.Name.StartsWith("GOP profile/count/mirror", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase))
-            .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C), 0))
+            .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C)))
             .ToArray();
-        var recommendedMode = modeResults            .Where(item => item.ValidPackets > 0)
+        var recommendedMode = modeResults
+            .Where(item => item.ValidPackets > 0)
             .OrderBy(item => item.Errors + item.DroppedSamples + item.UnknownPackets)
             .ThenByDescending(item => item.ValidPackets)
             .ThenBy(item => item.Async)
