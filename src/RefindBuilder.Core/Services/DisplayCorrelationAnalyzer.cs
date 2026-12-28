@@ -67,7 +67,9 @@ public sealed class DisplayCorrelationAnalyzer
             var detailedTiming = observations
                 .Skip(index + 1)
                 .Take(nextEdidIndex - index - 1)
-                .FirstOrDefault(item => item.Event.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase));
+                .Where(item => item.Event.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(item => (long)item.Value1 * item.Value2)
+                .FirstOrDefault();
 
             var manufacturer = DecodeManufacturer(edid.Value1);
             var productCode = edid.Value2.ToString("X4", CultureInfo.InvariantCulture);
