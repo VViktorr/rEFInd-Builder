@@ -24,17 +24,20 @@
 - [x] Verify upstream submodule SHA in Windows CI
 - [x] Build unsigned x64 rEFInd EFI with GNU-EFI in Linux CI
 - [x] Validate PE architecture and SBAT section; upload SHA-256 build report
+- [x] Stage EFI, generated configuration, icons, legal notices and optional upstream theme into ZIP
+- [x] Verify build-info.txt, SHA256SUMS.txt, EFI PE headers and upstream lock before packaging
+- [x] Add package manifest and package-level SHA256SUMS.txt
 - [ ] Add profile import/export and duplicate/delete workflows
-- [ ] Add more rEFInd settings with typed validation
 - [ ] Controller database and UEFI capability matrix
 - [ ] Review and port generic controller patches against the pinned upstream source
 
-## MVP 0.3 — reproducible package
+## MVP 0.3 — reproducible package and compatibility
 
-- [ ] Stage EFI payload, configuration, theme/icon assets and writable vars directory
-- [ ] Generate package-level SHA-256 manifest and package report
-- [ ] Export ZIP without writing to a physical disk
+- [ ] Add cross-run artifact provenance/signature attestation
+- [ ] Theme selection UI and theme preview
+- [ ] Stage optional filesystem drivers only after compatibility validation
 - [ ] Secure Boot trust-chain diagnostics and signing policy
+- [ ] Hardware test matrix for GOP, EDID and controller protocols
 
 ## MVP 0.4 — installation
 
