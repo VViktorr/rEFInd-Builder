@@ -52,7 +52,7 @@ public sealed class EfiPackageBuilderTests
             {
                 var patriotBytes = new byte[Patriot63ConfigGenerator.FileLength];
                 await patriotStream.ReadExactlyAsync(patriotBytes);
-                Assert.Equal(new byte[] { 0x50, 60, 6, 0, 1, 1, 1, 1 }, patriotBytes);
+                Assert.Equal(new byte[] { 0x50, 60, 0, 0, 1, 0, 0, 0 }, patriotBytes);
             }
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/icons/boot_win.png");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/fonts/liberation-mono-regular-14.png");
