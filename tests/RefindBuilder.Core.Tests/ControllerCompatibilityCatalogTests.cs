@@ -63,6 +63,17 @@ public sealed class ControllerCompatibilityCatalogTests
         Assert.Contains("sprzeczne", result.Explanation);
     }
 
+    [Fact]
+    public void ManualSelection_IsNeverTreatedAsUefiEvidence()
+    {
+        var result = ControllerCompatibilityCatalog.ManualSelection("8BitDo Controller");
+
+        Assert.Equal(ControllerCompatibilityStatus.Unknown, result.Status);
+        Assert.Equal(ControllerEvidenceLevel.ManualSelection, result.Evidence);
+        Assert.False(result.IsConfirmed);
+        Assert.Contains("nie jest dowodem", result.Explanation);
+    }
+
     private static ControllerCatalogEntry Entry(ControllerCompatibilityStatus status) =>
         new("Example gamepad", "045E", "028E", "USB", status,
             ControllerEvidenceLevel.HardwareTest, "Hardware test record.");
