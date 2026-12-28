@@ -99,7 +99,8 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         EnsureRequiredAssets(assetsPath, iconsSource, fontsSource, bannersSource, driversSource);
         var filesystemDrivers = VerifyFilesystemDriverArtifacts(
             driversSource,
-            Path.Combine(Path.GetDirectoryName(efiPath)!, "SHA256SUMS.txt"));
+            Path.Combine(Path.GetDirectoryName(efiPath)!, "SHA256SUMS.txt"),
+            provenance.FilesystemDriverCount);
 
         ThemePackageSource? themeSource = null;
         if (!string.Equals(request.Profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
@@ -368,10 +369,17 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             throw new InvalidDataException("SHA256SUMS.txt nie potwierdza wybranego pliku refind_x64.efi.");
         }
 
+        if (!int.TryParse(Required("filesystem_driver_count"), out var filesystemDriverCount) ||
+            filesystemDriverCount <= 0)
+        {
+            throw new InvalidDataException("build-info.txt nie zawiera prawidłowej liczby sterowników systemów plików x86-64.");
+        }
+
         return new EfiBuildProvenance(
             buildInfoPath,
             checksumsPath,
-            builderCommit);
+            builderCommit,
+            filesystemDriverCount);
     }
 
     private static ThemePackageSource ResolveThemePackage(string assetsPath, string themeId)
@@ -407,7 +415,8 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
 
     private static IReadOnlyList<string> VerifyFilesystemDriverArtifacts(
         string driversDirectory,
-        string checksumsPath)
+        string checksumsPath,
+        int expectedDriverCount)
     {
         if (!File.Exists(checksumsPath))
         {
@@ -426,9 +435,10 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             .OrderBy(Path.GetFileName, StringComparer.Ordinal)
             .ToArray();
 
-        if (driverFiles.Length == 0)
+        if (driverFiles.Length == 0 || driverFiles.Length != expectedDriverCount)
         {
-            throw new InvalidDataException("Artefakt nie zawiera sterowników systemów plików x86-64.");
+            throw new InvalidDataException(
+                $"Liczba sterowników w artefakcie ({driverFiles.Length}) nie zgadza się z build-info.txt ({expectedDriverCount}).");
         }
 
         foreach (var driverPath in driverFiles)
@@ -450,7 +460,11 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
                 throw new InvalidDataException($"SHA-256 sterownika {name} nie zgadza się z SHA256SUMS.txt.");
             }
 
-            _ = InspectEfiImage(driverPath);
+            var driverImage = InspectEfiImage(driverPath, expectedSubsystem: 11);
+            if (!driverImage.HasSbatSection)
+            {
+                throw new InvalidDataException($"Sterownik {name} nie zawiera sekcji .sbat.");
+            }
         }
 
         return driverFiles.Select(Path.GetFileName).Where(name => name is not null).Cast<string>().ToArray();
@@ -498,7 +512,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         }
     }
 
-    private static EfiImageInfo InspectEfiImage(string path)
+    private static EfiImageInfo InspectEfiImage(string path, ushort expectedSubsystem = 10)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length is < MinimumEfiSize or > MaximumEfiSize)
@@ -558,9 +572,10 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         }
 
         var subsystem = BinaryPrimitives.ReadUInt16LittleEndian(optionalHeader.AsSpan(68, 2));
-        if (subsystem != 10)
+        if (subsystem != expectedSubsystem)
         {
-            throw new InvalidDataException("Plik PE nie jest aplikacją EFI (Subsystem != EFI Application).");
+            var expectedType = expectedSubsystem == 11 ? "EFI Boot Service Driver" : "EFI Application";
+            throw new InvalidDataException($"Plik PE ma nieprawidłowy subsystem. Oczekiwano {expectedType} ({expectedSubsystem}).");
         }
 
         var sectionTableOffset = checked(optionalHeaderOffset + optionalHeaderSize);
@@ -783,5 +798,6 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
     private sealed record EfiBuildProvenance(
         string BuildInfoPath,
         string ChecksumsPath,
-        string BuilderCommit);
+        string BuilderCommit,
+        int FilesystemDriverCount);
 }
