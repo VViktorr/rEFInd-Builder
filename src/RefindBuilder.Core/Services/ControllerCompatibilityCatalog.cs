@@ -38,12 +38,24 @@ public sealed class ControllerCompatibilityCatalog
 
         var strongest = matches.OrderByDescending(entry => entry.Evidence).First();
         var hardwareTested = strongest.Evidence == ControllerEvidenceLevel.HardwareTest;
-        var status = hardwareTested ? strongest.Status : ControllerCompatibilityStatus.Unknown;
+        var status = hardwareTested && strongest.Evidence is ControllerEvidenceLevel.HardwareTest ? strongest.Status : ControllerCompatibilityStatus.Unknown;
         var explanation = hardwareTested
             ? strongest.EvidenceNote
             : $"Rozpoznano {strongest.Name}, ale dowód ({strongest.Evidence}) nie potwierdza działania w UEFI. {strongest.EvidenceNote}";
 
         return new ControllerCompatibilityMatch(status, strongest.Evidence, strongest.Name, explanation);
+    }
+
+    public static ControllerCompatibilityMatch ManualSelection(string controllerName)
+    {
+        if (string.IsNullOrWhiteSpace(controllerName))
+            return Unknown("Nie wybrano kontrolera.");
+
+        return new ControllerCompatibilityMatch(
+            ControllerCompatibilityStatus.Unknown,
+            ControllerEvidenceLevel.ManualSelection,
+            controllerName.Trim(),
+            $"Kontroler „{controllerName.Trim()}” wskazano ręcznie. Wybór nie jest dowodem działania w środowisku UEFI.");
     }
 
     private static ControllerCompatibilityMatch Unknown(string explanation) =>
