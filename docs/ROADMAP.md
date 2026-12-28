@@ -11,7 +11,8 @@
 - [ ] English localization and light theme
 - [x] CPU identification and USB VID/PID extraction for enumerated USB PnP devices
 - [ ] Editable/manual hardware selection
-- [ ] Automated unit tests and verified clean build
+- [x] Core unit tests for profile and firmware preflight validation
+- [ ] Verified build and test workflow after the latest hardware inventory changes
 
 ## MVP 0.2 — profile and configuration
 
