@@ -46,6 +46,14 @@ public sealed class EfiPackageBuilderTests
             using var archive = ZipFile.OpenRead(outputPath);
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind_x64.efi");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind.conf");
+            var patriotEntry = archive.GetEntry("rEFInd-Builder-Package/EFI/refind/patriot63.cfg");
+            Assert.NotNull(patriotEntry);
+            using (var patriotStream = patriotEntry!.Open())
+            {
+                var patriotBytes = new byte[Patriot63ConfigGenerator.FileLength];
+                await patriotStream.ReadExactlyAsync(patriotBytes);
+                Assert.Equal(new byte[] { 0x50, 60, 6, 0, 1, 1, 1, 1 }, patriotBytes);
+            }
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/icons/boot_win.png");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/fonts/liberation-mono-regular-14.png");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/banners/refind_banner.png");
