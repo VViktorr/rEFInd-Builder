@@ -50,7 +50,7 @@ public sealed class Patriot63ConfigGeneratorTests
     }
 
     [Fact]
-    public void UsesPatriotDefaultsWhenNoSettingsWereSavedInOlderProfile()
+    public void UsesSafeDefaultsWhenNoSettingsWereSavedInOlderProfile()
     {
         var bytes = _generator.Generate(null);
 
