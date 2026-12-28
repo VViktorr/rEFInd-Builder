@@ -59,7 +59,9 @@ public sealed record ControllerInfo(
     string? DeviceId,
     string ConnectionType,
     PreBootSupport PreBootSupport,
-    string SupportNote);
+    string SupportNote,
+    string? VendorId = null,
+    string? ProductId = null);
 
 public sealed record HardwareSnapshot(
     DateTimeOffset CapturedAt,
