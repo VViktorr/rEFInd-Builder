@@ -258,7 +258,7 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
 
     private static string NormalizeMonitorInstance(string value)
     {
-        var normalized = value.Trim().Replace('/', '\\\\').ToUpperInvariant();
+        var normalized = value.Trim().Replace('/', '\\').ToUpperInvariant();
         return Regex.Replace(normalized, @"_[0-9]+$", string.Empty, RegexOptions.CultureInvariant);
     }
 
