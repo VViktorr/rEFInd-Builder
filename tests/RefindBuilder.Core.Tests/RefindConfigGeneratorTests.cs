@@ -64,13 +64,13 @@ public sealed class RefindConfigGeneratorTests
     }
 
     [Fact]
-    public void NonDefaultTheme_AddsIncludeDirective()
+    public void SnowyTheme_UsesUpstreamIncludeFile()
     {
         var profile = BootProfile.CreateDefault() with { ThemeId = "snowy" };
 
         var config = _generator.Generate(profile);
 
-        Assert.Contains("include themes/snowy/theme.conf", config);
+        Assert.Contains("include refind-snowy.conf", config);
     }
 
     [Fact]
