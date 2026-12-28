@@ -131,6 +131,41 @@ public sealed class EfiPackageBuilderTests
         }
     }
 
+    [Fact]
+    public async Task BuildAsync_RejectsFilesystemDriverHashMismatch()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var assets = CreateAssets(root);
+            var efiPath = Path.Combine(root, "refind_x64.efi");
+            var outputPath = Path.Combine(root, "out.zip");
+            CreateMinimalEfiImage(efiPath);
+            CreateArtifactProvenance(root, efiPath);
+
+            var driverPath = Path.Combine(root, "drivers_x64", "ext4_x64.efi");
+            var driverBytes = await File.ReadAllBytesAsync(driverPath);
+            driverBytes[^1] ^= 0x5A;
+            await File.WriteAllBytesAsync(driverPath, driverBytes);
+
+            var validator = new BootProfileValidator();
+            var builder = new EfiPackageBuilder(new RefindConfigGenerator(validator));
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => builder.BuildAsync(new EfiPackageRequest(
+                efiPath,
+                outputPath,
+                assets,
+                UpstreamCommit,
+                BootProfile.CreateDefault())));
+
+            Assert.False(File.Exists(outputPath));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static void CreateArtifactProvenance(string directory, string efiPath)
     {
         var sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(efiPath))).ToLowerInvariant();
