@@ -70,7 +70,7 @@ public sealed class DisplayCorrelationAnalyzerTests
         Assert.True(result.HasDisplayPort);
         Assert.True(result.HasHdmi);
         Assert.True(result.HasUhdMode);
-        Assert.True(result.TelevisionUhdRecommendation);
+        Assert.Equal(true, result.TelevisionUhdRecommendation);
         Assert.Equal(2, result.MatchedWindowsDisplayCount);
     }
 
