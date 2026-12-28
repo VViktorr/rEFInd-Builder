@@ -125,6 +125,10 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
                 configText,
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
+            File.WriteAllBytes(
+                Path.Combine(efiDirectory, "patriot63.cfg"),
+                new Patriot63ConfigGenerator().Generate(request.Profile.Patriot63));
+
             CopyDirectorySafely(iconsSource, Path.Combine(efiDirectory, "icons"), cancellationToken);
             CopyDirectorySafely(fontsSource, Path.Combine(efiDirectory, "fonts"), cancellationToken);
             CopyDirectorySafely(bannersSource, Path.Combine(efiDirectory, "banners"), cancellationToken);
@@ -693,6 +697,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             Layout:
               EFI/refind/refind_x64.efi
               EFI/refind/refind.conf
+              EFI/refind/patriot63.cfg (Patriot 6.3 eight-byte settings)
               EFI/refind/icons/
               EFI/refind/vars/
               EFI/refind/themes/ (only when a non-default theme was selected)
@@ -712,6 +717,13 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
 
             The configuration uses use_nvram false. Keep EFI/refind/vars on a writable
             filesystem; rEFInd stores its own runtime variables there.
+
+            EFI/refind/patriot63.cfg is generated in the exact eight-byte format used by
+            Patriot 6.3 (panel54.h): controller polling mode, timeout preset, logging,
+            TV resolution, boot display and automatic display switching on controller
+            activity. The pinned upstream rEFInd image in this package does not yet read
+            this Patriot-specific file; it becomes active only with the Builder's Patriot
+            runtime port. No display switching or XInput support is implied by this file alone.
 
             The ZIP includes the upstream font and banner resources plus the x64 filesystem
             drivers produced by the matching CI build. Firmware registration or removable
