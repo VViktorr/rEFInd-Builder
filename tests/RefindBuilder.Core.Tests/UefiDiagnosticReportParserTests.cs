@@ -67,6 +67,25 @@ public sealed class UefiDiagnosticReportParserTests
     }
 
     [Fact]
+    public void ParsesPatriotGopAndEdidObservationsFromGraphicsLog()
+    {
+        const string graphics = """
+            2026-12-28 12:00:00 #1 GOP index/current/max 0 3 8
+            2026-12-28 12:00:01 #2 GOP width/height/stride 2560 1080 2560
+            2026-12-28 12:00:02 #3 GOP handle/primary/separate 1 1 0
+            2026-12-28 12:00:03 #4 GOP handle/primary/separate 2 0 1
+            2026-12-28 12:00:04 #5 EDID vendor/product/bytes 30e4 c0a0 80
+            2026-12-28 12:00:05 #6 GOP second BLT OK width/height 3840 2160 0
+            """;
+
+        var report = _parser.ParseText("patriot63.log", string.Empty, graphics);
+
+        Assert.Equal(6, report.DisplayObservations.Count);
+        Assert.Contains(report.Findings, finding => finding.Title == "UEFI odczytał identyfikatory EDID");
+        Assert.Contains(report.Findings, finding => finding.Title == "UEFI udostępnia wiele uchwytów GOP");
+    }
+
+    [Fact]
     public void PrefersStableSynchronousModeWhenAsyncHasDroppedSamples()
     {
         const string log = """
