@@ -14,14 +14,16 @@ Implemented in this branch:
 - Locally stored JSON boot profiles with load, edit, save and new-profile workflows.
 - Validated rEFInd configuration preview and export to a standalone refind.conf file.
 - Pinned official rEFInd upstream source as a Git submodule under third_party/refind, with an explicit commit lock and CI verification.
+- Linux CI builds an unsigned x64 rEFInd EFI binary with GNU-EFI, checks the PE architecture and SBAT section, and uploads the binary with a SHA-256 report.
 - Separate, commit-pinned reference to the experimental Patriot controller project; its hardware-specific EFI code is not automatically included.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
 
 Not implemented yet:
 - English/localization and light theme.
 - Manual hardware selection and broader device-class inventory.
-- Building the pinned rEFInd source into a verified EFI binary for the package pipeline.
-- Theme asset staging, reproducible ZIP packaging and SHA-256 manifest.
+- Reproducible EFI package staging with refind.conf, icons/themes, drivers and writable vars directory.
+- ZIP packaging and package-level SHA-256 manifest.
+- Secure Boot signing/trust-chain workflow.
 - USB writing, ESP installation, backup/restore or firmware-variable management.
 
 ## Architecture
@@ -44,7 +46,7 @@ Requirements: Windows 10/11 x64 and .NET 10 SDK.
     dotnet test .\RefindBuilder.sln --configuration Release
     dotnet run --project .\src\RefindBuilder.App\RefindBuilder.App.csproj
 
-The Windows CI also verifies that the submodule checkout matches the SHA recorded in third_party/refind.lock.json.
+The rEFInd EFI binary is built separately on Ubuntu using GNU-EFI. It is uploaded as an unsigned CI artifact and is not installed or included in a package yet.
 
 ## Profile data
 
@@ -55,5 +57,7 @@ Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files
 The application only reads system information and writes profile files or a user-selected refind.conf export. It does not write to USB/ESP media, modify EFI BootOrder/NVRAM, enroll Secure Boot keys, or overwrite Windows boot files.
 
 Generated configuration uses timeout 0 by default, so the rEFInd menu waits for user input instead of automatically starting a selected OS. Selecting a non-empty default target together with a positive timeout can change that behaviour.
+
+The CI-generated EFI binary is unsigned. Building it, including an SBAT section, does not make it trusted by Secure Boot or prove it works on a target machine.
 
 Windows device visibility is not proof of UEFI pre-boot support. GPU GOP, monitor EDID and controller operation must be verified separately on the target firmware.
