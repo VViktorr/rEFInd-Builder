@@ -822,8 +822,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             var displayLines = new List<string>
             {
                 $"Windows: {displayCorrelation.WindowsDisplayCount} ekranów • UEFI EDID: {displayCorrelation.UefiEdidCount} • GOP: {displayCorrelation.GopHandleCount}",
-                $"Odrębny bufor GOP: {(displayCorrelation.HasSeparateGopBuffer ? "tak" : "niepotwierdzony")} • kopiowanie obrazu: {(displayCorrelation.MirrorBlitObserved ? "zaobserwowano" : "niepotwierdzone")}"
-                , $"Wynik doboru: dopasowane ekrany {displayCorrelation.MatchedWindowsDisplayCount}; DP={displayCorrelation.HasDisplayPort}; HDMI={displayCorrelation.HasHdmi}; UHD={displayCorrelation.HasUhdMode}."
+                $"Odrębny bufor GOP: {(displayCorrelation.HasSeparateGopBuffer ? "tak" : "niepotwierdzony")} • kopiowanie obrazu: {(displayCorrelation.MirrorBlitObserved ? "zaobserwowano" : "niepotwierdzone")}",
+                $"Wynik doboru: dopasowane ekrany {displayCorrelation.MatchedWindowsDisplayCount}; DP={displayCorrelation.HasDisplayPort}; HDMI={displayCorrelation.HasHdmi}; UHD={displayCorrelation.HasUhdMode}."
             };
             displayLines.AddRange(displayCorrelation.Matches.Select(item => $"{item.UefiIdentity} → {item.WindowsMatch}. {item.Evidence}"));
             displayLines.AddRange(displayCorrelation.Recommendations);
