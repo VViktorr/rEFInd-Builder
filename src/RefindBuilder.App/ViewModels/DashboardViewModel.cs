@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Win32;
+using System.Windows;
 using RefindBuilder.App.Commands;
 using RefindBuilder.App.Services;
 using RefindBuilder.Core.Models;
@@ -785,19 +786,39 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     private void ImportUefiDiagnostics()
     {
-        var dialog = new OpenFileDialog
+        var archivePath = FindLatestPatriotArchive();
+        if (archivePath is not null)
         {
-            Title = "Wybierz archiwum diagnostyczne Patriot 6.3",
-            Filter = "Archiwum logów Patriot (*.zip)|*.zip|Wszystkie pliki (*.*)|*.*",
-            CheckFileExists = true,
-            Multiselect = false
-        };
-        if (dialog.ShowDialog() != true)
+            var modified = File.GetLastWriteTime(archivePath).ToString("g", CultureInfo.CurrentCulture);
+            var choice = MessageBox.Show(
+                $"Znaleziono najnowszy raport Patriot 6.3:\\n{Path.GetFileName(archivePath)}\\nZmodyfikowano: {modified}\\n\\nZaimportować i porównać z ostatnim skanem Windows?",
+                "Automatyczne wykrywanie raportu UEFI",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+            if (choice == MessageBoxResult.Yes)
+            {
+                // Use the newest export found in the standard Windows folders.
+            }
+            else if (choice == MessageBoxResult.No)
+            {
+                archivePath = SelectPatriotArchive();
+            }
+            else
+            {
+                return;
+            }
+        }
+        else
+        {
+            archivePath = SelectPatriotArchive();
+        }
+
+        if (string.IsNullOrWhiteSpace(archivePath))
             return;
 
         try
         {
-            var report = _diagnosticParser.ParseArchive(dialog.FileName);
+            var report = _diagnosticParser.ParseArchive(archivePath);
             DiagnosticFindings.Clear();
             foreach (var finding in report.Findings)
                 DiagnosticFindings.Add(finding);
@@ -858,6 +879,39 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticModeSummary = string.Empty;
             DiagnosticDisplaySummary = "Nie udało się przeanalizować raportu ekranów.";
             DiagnosticEvidenceText = string.Empty;
+        }
+    }
+
+    private static string? SelectPatriotArchive()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Wybierz archiwum diagnostyczne Patriot 6.3",
+            Filter = "Archiwum logów Patriot (*.zip)|*.zip|Wszystkie pliki (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    private static string? FindLatestPatriotArchive()
+    {
+        var directories = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+        }.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            return directories
+                .SelectMany(directory => Directory.EnumerateFiles(directory, "Patriot-log-*.zip", SearchOption.TopDirectoryOnly))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
