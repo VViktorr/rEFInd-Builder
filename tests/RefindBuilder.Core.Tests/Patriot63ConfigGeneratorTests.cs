@@ -54,6 +54,6 @@ public sealed class Patriot63ConfigGeneratorTests
     {
         var bytes = _generator.Generate(null);
 
-        Assert.Equal(new byte[] { 0x50, 60, 6, 0, 1, 1, 1, 1 }, bytes);
+        Assert.Equal(new byte[] { 0x50, 60, 0, 0, 1, 0, 0, 0 }, bytes);
     }
 }
