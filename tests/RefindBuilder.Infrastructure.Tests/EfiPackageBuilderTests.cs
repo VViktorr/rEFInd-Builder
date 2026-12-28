@@ -47,6 +47,9 @@ public sealed class EfiPackageBuilderTests
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind_x64.efi");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind.conf");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/icons/boot_win.png");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/fonts/liberation-mono-regular-14.png");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/banners/refind_banner.png");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/drivers_x64/ext4_x64.efi");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind-snowy.conf");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/snowy/banner-snowy.png");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/vars/README.txt");
@@ -131,6 +134,11 @@ public sealed class EfiPackageBuilderTests
     private static void CreateArtifactProvenance(string directory, string efiPath)
     {
         var sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(efiPath))).ToLowerInvariant();
+        var driversDirectory = Path.Combine(directory, "drivers_x64");
+        Directory.CreateDirectory(driversDirectory);
+        var driverPath = Path.Combine(driversDirectory, "ext4_x64.efi");
+        CreateMinimalEfiImage(driverPath, subsystem: 11);
+        var driverSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(driverPath))).ToLowerInvariant();
         var buildInfo = string.Join("\n", new[]
         {
             "artifact=refind_x64.efi",
@@ -140,6 +148,7 @@ public sealed class EfiPackageBuilderTests
             $"builder_commit={new string('c', 40)}",
             "architecture=x86_64",
             $"sha256={sha256}",
+            "filesystem_driver_count=1",
             "toolchain=test",
             "gnu_efi=test"
         }) + "\n";
@@ -147,7 +156,7 @@ public sealed class EfiPackageBuilderTests
         File.WriteAllText(Path.Combine(directory, "build-info.txt"), buildInfo);
         File.WriteAllText(
             Path.Combine(directory, "SHA256SUMS.txt"),
-            $"{sha256}  artifacts/refind_x64.efi\n");
+            $"{sha256}  artifacts/refind_x64.efi\n{driverSha256}  artifacts/drivers_x64/ext4_x64.efi\n");
     }
 
     private static string CreateAssets(string root)
@@ -156,11 +165,17 @@ public sealed class EfiPackageBuilderTests
         var icons = Path.Combine(assets, "icons");
         var theme = Path.Combine(assets, "themes", "snowy");
         var themeAssets = Path.Combine(theme, "snowy");
+        var fonts = Path.Combine(assets, "fonts");
+        var banners = Path.Combine(assets, "banners");
         Directory.CreateDirectory(icons);
         Directory.CreateDirectory(themeAssets);
+        Directory.CreateDirectory(fonts);
+        Directory.CreateDirectory(banners);
 
         File.WriteAllBytes(Path.Combine(icons, "boot_win.png"), [1, 2, 3, 4]);
         File.WriteAllText(Path.Combine(icons, "README"), "Icon attribution.");
+        File.WriteAllBytes(Path.Combine(fonts, "liberation-mono-regular-14.png"), [9, 8, 7, 6]);
+        File.WriteAllBytes(Path.Combine(banners, "refind_banner.png"), [6, 7, 8, 9]);
         File.WriteAllText(Path.Combine(assets, "COPYING.txt"), "Copying notice.");
         File.WriteAllText(Path.Combine(assets, "LICENSE.txt"), "License notice.");
         File.WriteAllText(Path.Combine(assets, "CREDITS.txt"), "Credits.");
@@ -177,7 +192,7 @@ public sealed class EfiPackageBuilderTests
         return assets;
     }
 
-    private static void CreateMinimalEfiImage(string path)
+    private static void CreateMinimalEfiImage(string path, ushort subsystem = 10)
     {
         var image = new byte[4096];
         image[0] = (byte)'M';
@@ -195,7 +210,7 @@ public sealed class EfiPackageBuilderTests
 
         var optional = image.AsSpan(peOffset + 24, 0xF0);
         BinaryPrimitives.WriteUInt16LittleEndian(optional[..2], 0x20B);
-        BinaryPrimitives.WriteUInt16LittleEndian(optional[68..70], 10);
+        BinaryPrimitives.WriteUInt16LittleEndian(optional[68..70], subsystem);
 
         var sectionTableOffset = peOffset + 24 + 0xF0;
         var section = image.AsSpan(sectionTableOffset, 40);
