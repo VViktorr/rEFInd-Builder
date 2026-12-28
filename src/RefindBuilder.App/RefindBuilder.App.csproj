@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>rEFInd Builder</AssemblyName>
+    <RootNamespace>RefindBuilder.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RefindBuilder.Core\RefindBuilder.Core.csproj" />
+    <ProjectReference Include="..\RefindBuilder.Infrastructure\RefindBuilder.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
