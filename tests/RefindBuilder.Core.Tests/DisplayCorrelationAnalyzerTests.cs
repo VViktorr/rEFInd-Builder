@@ -53,6 +53,26 @@ public sealed class DisplayCorrelationAnalyzerTests
     }
 
     [Fact]
+    public void RecommendsPatriotAutoSwitchAndUhdOnlyWhenWindowsAndUefiAgree()
+    {
+        var windows = Snapshot(
+            new DisplayInfo("LG TV", "DISPLAY\\LGD1234", true, "LGD", "C0A0", null, "HDMI", true),
+            new DisplayInfo("LG Monitor", "DISPLAY\\ABC7715", true, "ABC", "7715", null, "DisplayPort", true));
+        var uefi = Report(
+            new UefiDisplayObservation("EDID vendor/product/bytes", 12516, 0xC0A0, 128),
+            new UefiDisplayObservation("EDID vendor/product/bytes", 1091, 0x7715, 128),
+            new UefiDisplayObservation("GOP index/mask FHD UW UHD/format", 0, 5, 0));
+
+        var result = _analyzer.Analyze(windows, uefi);
+
+        Assert.True(result.CanRecommendAutoSwitch);
+        Assert.True(result.HasDisplayPort);
+        Assert.True(result.HasHdmi);
+        Assert.True(result.HasUhdMode);
+        Assert.Equal(2, result.MatchedWindowsDisplayCount);
+    }
+
+    [Fact]
     public void ReportsMirrorFailureAndDoesNotRecommendAutomaticCloning()
     {
         var uefi = Report(
