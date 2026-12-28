@@ -34,12 +34,12 @@ public enum PatriotTimeoutPreset : byte
 /// The eight-byte on-disk format is P, 60, mode, timeout, logging, UHD, boot display, auto-switch.
 /// </summary>
 public sealed record Patriot63Settings(
-    PatriotControllerMode ControllerMode = PatriotControllerMode.AsyncWithLed,
+    PatriotControllerMode ControllerMode = PatriotControllerMode.Disabled,
     PatriotTimeoutPreset TimeoutPreset = PatriotTimeoutPreset.UseRefindConfig,
     bool ControllerLogging = true,
-    bool TelevisionUhd = true,
-    PatriotBootDisplayMode BootDisplay = PatriotBootDisplayMode.MonitorDisplayPort,
-    bool AutoSwitchDisplayOnControllerActivity = true)
+    bool TelevisionUhd = false,
+    PatriotBootDisplayMode BootDisplay = PatriotBootDisplayMode.FirmwareDefault,
+    bool AutoSwitchDisplayOnControllerActivity = false)
 {
     public static Patriot63Settings CreateDefault() => new();
 }
