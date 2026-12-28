@@ -1,17 +1,43 @@
 # rEFInd Builder
 
-A Windows desktop application for creating hardware-aware rEFInd boot packages.
+A Windows desktop application for preparing hardware-aware rEFInd boot profiles and, in later milestones, reproducible EFI packages.
 
-## Project goals
-- Detect Windows hardware and let users correct/select devices manually.
-- Generate reproducible rEFInd configurations and ZIP packages.
-- Distinguish Windows driver visibility from actual UEFI pre-boot support.
-- Support Polish and English, dark and light themes.
-- Provide diagnostics, profiles, backup/restore, and a carefully gated installer.
+## Current status — MVP foundation
+
+The active development branch is feature/mvp-foundation.
+
+Implemented in this branch:
+- WPF dashboard with a Polish-language dark interface.
+- Read-only Windows hardware discovery for graphics adapters, displays and recognizable game controllers.
+- Firmware boot-mode and Secure Boot state lookup through Windows registry values.
+- Preliminary compatibility assessment with blockers, warnings and informational findings.
+- Core domain models and validation for basic boot profiles.
+- Windows GitHub Actions build workflow.
+
+Not implemented yet:
+- English/localization and light theme.
+- Manual hardware selection and full CPU/USB VID/PID inventory.
+- rEFInd EFI payload integration and configuration generation.
+- ZIP packaging, checksum manifest, USB writing or ESP installation.
+
+## Architecture
+
+- src/RefindBuilder.Core — domain models, validation and service contracts.
+- src/RefindBuilder.Infrastructure — Windows WMI/registry discovery.
+- src/RefindBuilder.App — WPF/MVVM desktop application.
+
+See docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/SAFETY.md and docs/DEVELOPMENT.md.
+
+## Build
+
+Requirements: Windows 10/11 x64 and .NET 10 SDK.
+
+    dotnet restore .\RefindBuilder.sln
+    dotnet build .\RefindBuilder.sln --configuration Release
+    dotnet run --project .\src\RefindBuilder.App\RefindBuilder.App.csproj
 
 ## Safety
-The initial milestone is non-destructive: no ESP writes, USB formatting, NVRAM changes, Secure Boot key enrollment, or overwriting Microsoft boot files.
 
-## Technology
-- .NET 10 / C# / WPF / MVVM
-- Separate rEFInd bootloader integration from the Windows builder.
+The current application only reads system information. It does not write to USB/ESP media, modify NVRAM or boot order, enroll Secure Boot keys, or overwrite Windows boot files.
+
+Windows device visibility is not proof of UEFI pre-boot support. GPU GOP, monitor EDID and controller operation must be verified separately on the target firmware.
