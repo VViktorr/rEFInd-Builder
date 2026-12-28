@@ -110,6 +110,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     public ObservableCollection<CompatibilityIssueItem> Issues { get; } = [];
     public ObservableCollection<BootProfile> Profiles { get; } = [];
+    public IReadOnlyList<string> ThemeOptions { get; } = ["default", "snowy"];
 
     public bool IsScanning
     {
