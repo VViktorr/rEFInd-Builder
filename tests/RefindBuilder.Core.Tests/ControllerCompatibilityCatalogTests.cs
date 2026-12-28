@@ -83,6 +83,26 @@ public sealed class ControllerCompatibilityCatalogTests
     }
 
     [Fact]
+    public void IncompleteHardwareTest_DoesNotMaskSourcedCommunityEvidence()
+    {
+        var catalog = new ControllerCompatibilityCatalog(new[]
+        {
+            new ControllerCatalogEntry("Unsubstantiated gamepad", "045E", "028E", "USB",
+                ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.HardwareTest,
+                "No test report attached."),
+            new ControllerCatalogEntry("Community-reported gamepad", "045E", "028E", "USB",
+                ControllerCompatibilityStatus.ConfirmedSupported, ControllerEvidenceLevel.CommunityReport,
+                "Community report with a source.")
+        });
+
+        var result = catalog.Match("045E", "028E");
+
+        Assert.Equal(ControllerEvidenceLevel.CommunityReport, result.Evidence);
+        Assert.Equal(ControllerCompatibilityStatus.Unknown, result.Status);
+        Assert.Equal("Community-reported gamepad", result.CatalogName);
+    }
+
+    [Fact]
     public void ManualSelection_CannotBeInsertedAsCatalogEvidence()
     {
         var entry = new ControllerCatalogEntry("Manually selected", "045E", "028E", "USB",
