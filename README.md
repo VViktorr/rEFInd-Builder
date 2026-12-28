@@ -19,6 +19,7 @@ Implemented in this branch:
 - Offline ZIP package staging: validates the selected CI artifact's metadata and SHA-256, then stages EFI/refind, generated configuration, icons, fonts, banners, x64 filesystem drivers, legal notices, an optional selected theme, writable vars/ and a package manifest.
 - Separate, commit-pinned reference to the experimental Patriot controller project; its hardware-specific EFI code is not automatically included.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
+- Controller evidence selection now uses an explicit priority; manual selection is rejected as catalog evidence and cannot override hardware-test records.
 
 Not implemented yet:
 - English/localization and light theme.
@@ -26,6 +27,12 @@ Not implemented yet:
 - Curated controller database and experimentally verified UEFI input compatibility matrix (the core includes VID/PID matching with explicit evidence levels; Windows detection, USB identity or manual selection alone never marks UEFI support as confirmed).
 - Secure Boot signing and trust-chain verification.
 - USB writing, ESP installation, backup/restore or firmware-variable management.
+
+## Product direction
+
+rEFInd Builder is an independent Windows-first hardware-aware preparation tool. Its UI, information architecture and interaction model are developed independently; rEFInd_GUI is a technical reference only, not a GUI template. Our differentiation is traceable hardware/UEFI evidence, conservative compatibility conclusions, reproducible package provenance and safe preparation without implicit firmware or disk changes.
+
+See [docs/PRODUCT_DIRECTION.md](docs/PRODUCT_DIRECTION.md) for the competitive boundary, rules for evaluating external technical ideas and implementation priorities.
 
 ## Architecture
 
@@ -42,16 +49,16 @@ See docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/SAFETY.md, docs/DEVELOPMENT.md a
 Requirements: Windows 10/11 x64 and .NET 10 SDK.
 
     git clone --recurse-submodules https://github.com/VViktorr/rEFInd-Builder.git
-    dotnet restore .\RefindBuilder.sln
-    dotnet build .\RefindBuilder.sln --configuration Release
-    dotnet test .\RefindBuilder.sln --configuration Release
-    dotnet run --project .\src\RefindBuilder.App\RefindBuilder.App.csproj
+    dotnet restore .\\RefindBuilder.sln
+    dotnet build .\\RefindBuilder.sln --configuration Release
+    dotnet test .\\RefindBuilder.sln --configuration Release
+    dotnet run --project .\\src\\RefindBuilder.App\\RefindBuilder.App.csproj
 
 The rEFInd EFI and filesystem drivers are built separately on Ubuntu using GNU-EFI. Download and extract the entire Linux CI artifact; keep refind_x64.efi, build-info.txt, SHA256SUMS.txt and the drivers_x64/ directory together. The artifact also includes fonts/ and banners/. The Builder verifies the binary and every filesystem driver against the metadata before packaging.
 
 ## Profile data
 
-Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export writes the selected saved profile. Profiles may store a manually selected controller name (not a compatibility claim); older files without this field load with an empty selection. Save editor changes before exporting.
+Profiles are stored locally under %APPDATA%\\rEFIndBuilder\\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export writes the selected saved profile. Profiles may store a manually selected controller name (not a compatibility claim); older files without this field load with an empty selection. Save editor changes before exporting.
 
 ## Package output
 
