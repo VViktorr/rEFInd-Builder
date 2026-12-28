@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using RefindBuilder.Core.Models;
 using RefindBuilder.Core.Services;
 using System.Management;
+using System.Text.RegularExpressions;
 
 namespace RefindBuilder.Infrastructure.Services;
 
@@ -17,6 +18,15 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
         cancellationToken.ThrowIfCancellationRequested();
 
         var warnings = new List<string>();
+        var cpuResults = ReadWmi(
+            "SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor",
+            item => new CpuInfo(
+                ReadString(item, "Name") ?? "Nieznany procesor",
+                ReadInt(item, "NumberOfCores"),
+                ReadInt(item, "NumberOfLogicalProcessors")),
+            warnings);
+        var cpu = cpuResults.FirstOrDefault() ?? new CpuInfo("Nie wykryto procesora", null, null);
+
         var graphics = ReadWmi(
             "SELECT Name, AdapterCompatibility, DriverVersion FROM Win32_VideoController",
             item => new GraphicsAdapterInfo(
@@ -52,6 +62,21 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
             },
             warnings);
 
+        var usbDevices = ReadWmi(
+            "SELECT Name, PNPDeviceID FROM Win32_PnPEntity WHERE PNPDeviceID LIKE 'USB%'",
+            item =>
+            {
+                var name = ReadString(item, "Name") ?? "Nieznane urządzenie USB";
+                var deviceId = ReadString(item, "PNPDeviceID") ?? string.Empty;
+                return new UsbDeviceInfo(
+                    name,
+                    deviceId,
+                    ExtractUsbId(deviceId, "VID"),
+                    ExtractUsbId(deviceId, "PID"),
+                    LooksLikeController(name));
+            },
+            warnings);
+
         var firmware = ReadFirmwareInfo(warnings);
         var host = new HostInfo(
             Environment.MachineName,
@@ -61,10 +86,12 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
         return new HardwareSnapshot(
             DateTimeOffset.UtcNow,
             host,
+            cpu,
             firmware,
             graphics,
             displays,
             controllers,
+            usbDevices,
             warnings);
     }
 
@@ -179,6 +206,37 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
             return null;
         }
     }
+
+    private static int? ReadInt(ManagementBaseObject item, string propertyName)
+    {
+        try
+        {
+            var value = item[propertyName];
+            return value is null ? null : Convert.ToInt32(value);
+        }
+        catch (Exception exception) when (
+            exception is ManagementException or FormatException or InvalidCastException)
+        {
+            return null;
+        }
+    }
+
+    private static string? ExtractUsbId(string deviceId, string prefix)
+    {
+        var match = Regex.Match(
+            deviceId,
+            $@"{prefix}_([0-9A-Fa-f]{{4}})",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        return match.Success ? match.Groups[1].Value.ToUpperInvariant() : null;
+    }
+
+    private static bool LooksLikeController(string name) =>
+        name.Contains("controller", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("gamepad", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("xbox", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("8bitdo", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("gamesir", StringComparison.OrdinalIgnoreCase);
 
     private static string GetConnectionType(string? deviceId)
     {
