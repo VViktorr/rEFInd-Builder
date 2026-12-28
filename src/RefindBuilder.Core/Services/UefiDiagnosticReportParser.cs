@@ -47,6 +47,18 @@ public sealed class UefiDiagnosticReportParser
     private static readonly Regex TracePattern = new(
         @"^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+#\d+\s+(?<event>.+?)\s+(?<a>[0-9a-fA-F]+)\s+(?<b>[0-9a-fA-F]+)\s+(?<c>[0-9a-fA-F]+)\s*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex GopPathPattern = new(
+        @"^GOP path=(?<path>\d+) primary=(?<primary>\d+) separate=(?<separate>\d+) current=(?<width>\d+)x(?<height>\d+) modes=(?<modes>\d+)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex GopModePattern = new(
+        @"^mode (?<mode>\d+) (?<width>\d+)x(?<height>\d+) stride=(?<stride>\d+)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex EdidPattern = new(
+        @"^EDID path=(?<path>\d+) kind=(?<kind>\d+) vendor=(?<vendor>[0-9a-fA-F]+) product=(?<product>[0-9a-fA-F]+) blocks=(?<blocks>\d+) digital=(?<digital>\d+)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex DtdPattern = new(
+        @"^DTD (?<width>\d+)x(?<height>\d+) clock10kHz=(?<clock>\d+)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public UefiDiagnosticReport ParseArchive(string archivePath)
     {
@@ -83,17 +95,8 @@ public sealed class UefiDiagnosticReportParser
         var findings = new List<UefiDiagnosticFinding>();
         var evidence = new List<string>();
         var modeResults = ParseModeResults(events);
-        var displayEvents = graphicsLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => (Line: line, Match: TracePattern.Match(line)))
-            .Where(item => item.Match.Success)
-            .Select(item => new TraceEvent(
-                item.Match.Groups["event"].Value.Trim(),
-                ParseHex(item.Match.Groups["a"].Value),
-                ParseHex(item.Match.Groups["b"].Value),
-                ParseHex(item.Match.Groups["c"].Value),
-                item.Line))
-            .ToArray();
-        var displayObservations = displayEvents
+        var displayTraceEvents = ParseTraceEvents(firmwareLog)
+            .Concat(ParseTraceEvents(graphicsLog))
             .Where(item => item.Name.StartsWith("GOP index/current/max", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP width/height/stride", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP index/mask FHD UW UHD/format", StringComparison.OrdinalIgnoreCase) ||
@@ -103,7 +106,9 @@ public sealed class UefiDiagnosticReportParser
                            item.Name.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP second BLT OK", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP mirror failed", StringComparison.OrdinalIgnoreCase))
-            .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C)))
+            .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C)));
+        var displayObservations = displayTraceEvents
+            .Concat(ParseGraphicsInventory(graphicsLog))
             .ToArray();
         var recommendedMode = modeResults
             .Where(item => item.ValidPackets > 0 && item.Reads > 0)
@@ -253,6 +258,87 @@ public sealed class UefiDiagnosticReportParser
             findings,
             evidence);
     }
+
+    private static IReadOnlyList<TraceEvent> ParseTraceEvents(string text)
+    {
+        return text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => (Line: line, Match: TracePattern.Match(line)))
+            .Where(item => item.Match.Success)
+            .Select(item => new TraceEvent(
+                item.Match.Groups["event"].Value.Trim(),
+                ParseHex(item.Match.Groups["a"].Value),
+                ParseHex(item.Match.Groups["b"].Value),
+                ParseHex(item.Match.Groups["c"].Value),
+                item.Line))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Patriot 6.3 gop63.log is a human-readable inventory, not the timestamped
+    /// trace54 format used by patriot63.log. Parse its native GOP/EDID records too.
+    /// </summary>
+    private static IReadOnlyList<UefiDisplayObservation> ParseGraphicsInventory(string graphicsLog)
+    {
+        var observations = new List<UefiDisplayObservation>();
+        var currentGopPath = 0;
+
+        foreach (var line in graphicsLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var gop = GopPathPattern.Match(line.Trim());
+            if (gop.Success)
+            {
+                currentGopPath = ParseDecimal(gop.Groups["path"].Value);
+                observations.Add(new("GOP handle/primary/separate",
+                    currentGopPath,
+                    ParseDecimal(gop.Groups["primary"].Value),
+                    ParseDecimal(gop.Groups["separate"].Value)));
+                observations.Add(new("GOP width/height/stride",
+                    ParseDecimal(gop.Groups["width"].Value),
+                    ParseDecimal(gop.Groups["height"].Value),
+                    ParseDecimal(gop.Groups["modes"].Value)));
+                continue;
+            }
+
+            var mode = GopModePattern.Match(line.Trim());
+            if (mode.Success)
+            {
+                var width = ParseDecimal(mode.Groups["width"].Value);
+                var height = ParseDecimal(mode.Groups["height"].Value);
+                var flags = width == 1920 && height == 1080 ? 1 :
+                    width == 2560 && height == 1080 ? 2 :
+                    width == 3840 && height == 2160 ? 4 : 0;
+                observations.Add(new("GOP index/mask FHD UW UHD/format",
+                    currentGopPath,
+                    flags,
+                    ParseDecimal(mode.Groups["stride"].Value)));
+                continue;
+            }
+
+            var edid = EdidPattern.Match(line.Trim());
+            if (edid.Success)
+            {
+                observations.Add(new("EDID vendor/product/bytes",
+                    ToInt(ParseHex(edid.Groups["vendor"].Value)),
+                    ToInt(ParseHex(edid.Groups["product"].Value)),
+                    ParseDecimal(edid.Groups["blocks"].Value)));
+                continue;
+            }
+
+            var dtd = DtdPattern.Match(line.Trim());
+            if (dtd.Success)
+            {
+                observations.Add(new("EDID DTD width/height",
+                    ParseDecimal(dtd.Groups["width"].Value),
+                    ParseDecimal(dtd.Groups["height"].Value),
+                    ParseDecimal(dtd.Groups["clock"].Value)));
+            }
+        }
+
+        return observations;
+    }
+
+    private static int ParseDecimal(string value) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
 
     private static IReadOnlyList<UefiControllerModeResult> ParseModeResults(IReadOnlyList<TraceEvent> events)
     {
