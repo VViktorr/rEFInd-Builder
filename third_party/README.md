@@ -27,3 +27,19 @@ The Builder must not clone or package this project as if it were the clean upstr
 3. Separating general UEFI input support from Patriot-specific device, GOP, EDID and installer assumptions.
 4. Adding protocol-level host tests and hardware validation evidence.
 5. Never importing its USB installer, MOK flow, firmware settings or device-specific screen routing into the generic installer without separate review and explicit user consent.
+
+
+## Patriot 6.3 controller reference
+
+The Builder pins rEFInd XInput Pad — Patriot 6.3 at commit
+`56b7c1710073f49036509554fd760d68bdc91393`. Its documented 8BitDo Ultimate 2
+receiver identities are `2DC8:6013` (idle/docked) and `2DC8:310B`
+(active XInput). Patriot 6.3 further checks the active interface descriptor
+(class `FF`, subclass `5D`, protocol `01`), an interrupt-IN endpoint and
+the XInput report shape before accepting input.
+
+The Builder uses this as a sourced device/protocol reference and keeps its
+compatibility result **Unknown** until the target firmware and hardware have
+traceable test evidence. The Patriot EFI is built by a separate CI workflow
+for comparison; its display switching, Patriot installer, MOK workflow and
+hardware-specific configuration are not imported into the generic Builder.
