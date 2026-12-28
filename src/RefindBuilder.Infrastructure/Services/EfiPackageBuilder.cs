@@ -1,0 +1,536 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using RefindBuilder.Core.Models;
+using RefindBuilder.Core.Services;
+
+namespace RefindBuilder.Infrastructure.Services;
+
+public sealed class EfiPackageBuilder : IEfiPackageBuilder
+{
+    private const string PackageFolderName = "rEFInd-Builder-Package";
+    private const int MinimumEfiSize = 4 * 1024;
+    private const long MaximumEfiSize = 64 * 1024 * 1024;
+    private static readonly Regex CommitPattern = new("^[0-9a-f]{40}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private readonly RefindConfigGenerator _configGenerator;
+    private readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true
+    };
+
+    public EfiPackageBuilder(RefindConfigGenerator configGenerator)
+    {
+        _configGenerator = configGenerator ?? throw new ArgumentNullException(nameof(configGenerator));
+    }
+
+    public Task<EfiPackageBuildResult> BuildAsync(
+        EfiPackageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return Task.Run(() => Build(request, cancellationToken), cancellationToken);
+    }
+
+    private EfiPackageBuildResult Build(EfiPackageRequest request, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var efiPath = Path.GetFullPath(request.EfiBinaryPath);
+        var outputPath = Path.GetFullPath(request.OutputZipPath);
+        var assetsPath = Path.GetFullPath(request.RefindAssetsDirectory);
+
+        if (!File.Exists(efiPath))
+        {
+            throw new FileNotFoundException("Wybrany plik EFI nie istnieje.", efiPath);
+        }
+
+        if (!string.Equals(Path.GetExtension(efiPath), ".efi", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Wybierz plik z rozszerzeniem .efi.");
+        }
+
+        if (string.Equals(efiPath, outputPath, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Plik ZIP nie może nadpisać źródłowego pliku EFI.");
+        }
+
+        if (!string.Equals(Path.GetExtension(outputPath), ".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Plik docelowy musi mieć rozszerzenie .zip.");
+        }
+
+        var outputDirectory = Path.GetDirectoryName(outputPath);
+        if (string.IsNullOrWhiteSpace(outputDirectory) || !Directory.Exists(outputDirectory))
+        {
+            throw new DirectoryNotFoundException("Folder docelowy dla pakietu ZIP nie istnieje.");
+        }
+
+        if (!Directory.Exists(assetsPath))
+        {
+            throw new DirectoryNotFoundException("Nie znaleziono lokalnych zasobów przypiętego rEFInd. Zbuduj aplikację z pobranym submodułem.");
+        }
+
+        if (!CommitPattern.IsMatch(request.UpstreamCommit))
+        {
+            throw new InvalidDataException("Commit upstream rEFInd musi być pełnym 40-znakowym SHA-1.");
+        }
+
+        var lockedCommit = ReadLockedUpstreamCommit(assetsPath);
+        if (!string.Equals(lockedCommit, request.UpstreamCommit, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException(
+                $"Commit upstream w żądaniu ({request.UpstreamCommit}) nie zgadza się z lock file ({lockedCommit}).");
+        }
+
+        var configText = _configGenerator.Generate(request.Profile);
+        var efiInfo = InspectEfiImage(efiPath);
+        var efiSha256 = CalculateSha256(efiPath);
+
+        var iconsSource = Path.Combine(assetsPath, "icons");
+        EnsureRequiredAssets(assetsPath, iconsSource);
+
+        string? themeSource = null;
+        if (!string.Equals(request.Profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
+        {
+            themeSource = Path.Combine(assetsPath, "themes", request.Profile.ThemeId);
+            if (!Directory.Exists(themeSource) || !File.Exists(Path.Combine(themeSource, "theme.conf")))
+            {
+                throw new DirectoryNotFoundException(
+                    $"Motyw '{request.Profile.ThemeId}' nie istnieje w przypiętym źródle rEFInd lub nie zawiera theme.conf.");
+            }
+        }
+
+        var stagingRoot = Path.Combine(Path.GetTempPath(), $"RefindBuilder-{Guid.NewGuid():N}");
+        var packageRoot = Path.Combine(stagingRoot, PackageFolderName);
+        var temporaryZipPath = Path.Combine(outputDirectory, $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var efiDirectory = Path.Combine(packageRoot, "EFI", "refind");
+            Directory.CreateDirectory(efiDirectory);
+
+            File.Copy(efiPath, Path.Combine(efiDirectory, "refind_x64.efi"), overwrite: false);
+            File.WriteAllText(
+                Path.Combine(efiDirectory, "refind.conf"),
+                configText,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            CopyDirectorySafely(iconsSource, Path.Combine(efiDirectory, "icons"), cancellationToken);
+
+            foreach (var legalFile in new[] { "COPYING.txt", "LICENSE.txt", "CREDITS.txt", "README.txt" })
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                File.Copy(
+                    Path.Combine(assetsPath, legalFile),
+                    Path.Combine(efiDirectory, legalFile),
+                    overwrite: false);
+            }
+
+            if (themeSource is not null)
+            {
+                CopyDirectorySafely(
+                    themeSource,
+                    Path.Combine(efiDirectory, "themes", request.Profile.ThemeId),
+                    cancellationToken);
+            }
+
+            var varsDirectory = Path.Combine(efiDirectory, "vars");
+            Directory.CreateDirectory(varsDirectory);
+            File.WriteAllText(
+                Path.Combine(varsDirectory, "README.txt"),
+                "rEFInd-specific runtime state is configured to use this directory (use_nvram false). " +
+                "Keep this directory on a writable filesystem. It is intentionally empty in this exported package.\n",
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            var lockDestination = Path.Combine(packageRoot, "third_party", "refind.lock.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(lockDestination)!);
+            File.Copy(Path.Combine(assetsPath, "refind.lock.json"), lockDestination, overwrite: false);
+
+            File.WriteAllText(
+                Path.Combine(packageRoot, "PACKAGE-NOTES.txt"),
+                BuildPackageNotes(request.Profile, request.UpstreamCommit, efiInfo),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var manifest = CreateManifest(
+                packageRoot,
+                request.Profile,
+                request.UpstreamCommit,
+                efiSha256,
+                efiInfo,
+                cancellationToken);
+
+            File.WriteAllText(
+                Path.Combine(packageRoot, "package-manifest.json"),
+                JsonSerializer.Serialize(manifest, _jsonOptions),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            var checksumLines = new List<string>();
+            foreach (var file in EnumerateFilesSafely(packageRoot, cancellationToken)
+                         .OrderBy(file => GetRelativePath(packageRoot, file), StringComparer.Ordinal))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var relativePath = GetRelativePath(packageRoot, file);
+                var hash = CalculateSha256(file);
+                checksumLines.Add($"{hash}  {relativePath}");
+            }
+
+            File.WriteAllText(
+                Path.Combine(packageRoot, "SHA256SUMS.txt"),
+                string.Join("\n", checksumLines) + "\n",
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var archive = ZipFile.Open(temporaryZipPath, ZipArchiveMode.Create))
+            {
+                foreach (var file in EnumerateFilesSafely(packageRoot, cancellationToken)
+                             .OrderBy(file => GetRelativePath(packageRoot, file), StringComparer.Ordinal))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var relativePath = GetRelativePath(packageRoot, file);
+                    var entryName = $"{PackageFolderName}/{relativePath}";
+                    archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporaryZipPath, outputPath, overwrite: true);
+
+            var includedFileCount = EnumerateFilesSafely(packageRoot, cancellationToken).Count() + 1;
+            return new EfiPackageBuildResult(
+                outputPath,
+                CalculateSha256(outputPath),
+                efiSha256,
+                includedFileCount,
+                request.UpstreamCommit,
+                efiInfo.HasSbatSection,
+                "NotVerified");
+        }
+        finally
+        {
+            if (File.Exists(temporaryZipPath))
+            {
+                File.Delete(temporaryZipPath);
+            }
+
+            if (Directory.Exists(stagingRoot))
+            {
+                Directory.Delete(stagingRoot, recursive: true);
+            }
+        }
+    }
+
+    private static string ReadLockedUpstreamCommit(string assetsDirectory)
+    {
+        var lockPath = Path.Combine(assetsDirectory, "refind.lock.json");
+        if (!File.Exists(lockPath))
+        {
+            throw new FileNotFoundException("Brak refind.lock.json w katalogu zasobów.", lockPath);
+        }
+
+        using var document = JsonDocument.Parse(File.ReadAllText(lockPath));
+        if (!document.RootElement.TryGetProperty("components", out var components) ||
+            !components.TryGetProperty("refind", out var refind) ||
+            !refind.TryGetProperty("commit", out var commitElement))
+        {
+            throw new InvalidDataException("refind.lock.json nie zawiera components.refind.commit.");
+        }
+
+        var commit = commitElement.GetString();
+        if (string.IsNullOrWhiteSpace(commit) || !CommitPattern.IsMatch(commit))
+        {
+            throw new InvalidDataException("refind.lock.json zawiera nieprawidłowy commit upstream.");
+        }
+
+        return commit;
+    }
+
+    private static void EnsureRequiredAssets(string assetsPath, string iconsSource)
+    {
+        if (!Directory.Exists(iconsSource) ||
+            !Directory.EnumerateFiles(iconsSource, "*.png", SearchOption.TopDirectoryOnly).Any())
+        {
+            throw new DirectoryNotFoundException("Katalog ikon rEFInd jest niekompletny.");
+        }
+
+        foreach (var fileName in new[] { "COPYING.txt", "LICENSE.txt", "CREDITS.txt", "README.txt", "refind.lock.json" })
+        {
+            if (!File.Exists(Path.Combine(assetsPath, fileName)))
+            {
+                throw new FileNotFoundException($"Brak wymaganego pliku upstream: {fileName}");
+            }
+        }
+    }
+
+    private static EfiImageInfo InspectEfiImage(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is < MinimumEfiSize or > MaximumEfiSize)
+        {
+            throw new InvalidDataException($"Rozmiar pliku EFI musi mieścić się w zakresie {MinimumEfiSize}–{MaximumEfiSize} bajtów.");
+        }
+
+        Span<byte> dosHeader = stackalloc byte[64];
+        stream.ReadExactly(dosHeader);
+        if (dosHeader[0] != (byte)'M' || dosHeader[1] != (byte)'Z')
+        {
+            throw new InvalidDataException("Wybrany plik nie ma nagłówka DOS/PE.");
+        }
+
+        var peOffset = BinaryPrimitives.ReadUInt32LittleEndian(dosHeader[0x3C..0x40]);
+        if (peOffset > stream.Length - 24)
+        {
+            throw new InvalidDataException("Nieprawidłowy offset nagłówka PE.");
+        }
+
+        stream.Position = peOffset;
+        Span<byte> peHeader = stackalloc byte[24];
+        stream.ReadExactly(peHeader);
+
+        if (peHeader[0] != (byte)'P' || peHeader[1] != (byte)'E' || peHeader[2] != 0 || peHeader[3] != 0)
+        {
+            throw new InvalidDataException("Brak sygnatury PE.");
+        }
+
+        var machine = BinaryPrimitives.ReadUInt16LittleEndian(peHeader[4..6]);
+        if (machine != 0x8664)
+        {
+            throw new InvalidDataException("Pakiet wymaga obrazu EFI dla architektury x86-64 (AMD64).");
+        }
+
+        var sectionCount = BinaryPrimitives.ReadUInt16LittleEndian(peHeader[6..8]);
+        var optionalHeaderSize = BinaryPrimitives.ReadUInt16LittleEndian(peHeader[20..22]);
+        if (sectionCount == 0 || sectionCount > 96 || optionalHeaderSize < 70)
+        {
+            throw new InvalidDataException("Nieprawidłowe wymiary nagłówka PE.");
+        }
+
+        var optionalHeaderOffset = checked((long)peOffset + 24);
+        if (optionalHeaderOffset + optionalHeaderSize > stream.Length)
+        {
+            throw new InvalidDataException("Nagłówek opcjonalny PE wychodzi poza plik.");
+        }
+
+        stream.Position = optionalHeaderOffset;
+        var optionalHeader = new byte[optionalHeaderSize];
+        stream.ReadExactly(optionalHeader);
+
+        var magic = BinaryPrimitives.ReadUInt16LittleEndian(optionalHeader.AsSpan(0, 2));
+        if (magic != 0x20B)
+        {
+            throw new InvalidDataException("Obraz EFI x86-64 musi używać nagłówka PE32+.");
+        }
+
+        var subsystem = BinaryPrimitives.ReadUInt16LittleEndian(optionalHeader.AsSpan(68, 2));
+        if (subsystem != 10)
+        {
+            throw new InvalidDataException("Plik PE nie jest aplikacją EFI (Subsystem != EFI Application).");
+        }
+
+        var sectionTableOffset = checked(optionalHeaderOffset + optionalHeaderSize);
+        if (sectionTableOffset + (long)sectionCount * 40 > stream.Length)
+        {
+            throw new InvalidDataException("Tabela sekcji PE wychodzi poza plik.");
+        }
+
+        var hasSbat = false;
+        stream.Position = sectionTableOffset;
+        Span<byte> sectionHeader = stackalloc byte[40];
+        for (var index = 0; index < sectionCount; index++)
+        {
+            stream.ReadExactly(sectionHeader);
+            var name = Encoding.ASCII.GetString(sectionHeader[..8]).TrimEnd('\0');
+            var rawSize = BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader[16..20]);
+            var rawPointer = BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader[20..24]);
+
+            if (name.Equals(".sbat", StringComparison.OrdinalIgnoreCase))
+            {
+                if (rawSize == 0 || (long)rawPointer + rawSize > stream.Length)
+                {
+                    throw new InvalidDataException("Sekcja .sbat ma nieprawidłowe granice w pliku PE.");
+                }
+
+                hasSbat = true;
+            }
+        }
+
+        return new EfiImageInfo(hasSbat);
+    }
+
+    private static object CreateManifest(
+        string packageRoot,
+        BootProfile profile,
+        string upstreamCommit,
+        string efiSha256,
+        EfiImageInfo efiInfo,
+        CancellationToken cancellationToken)
+    {
+        var files = new List<object>();
+        foreach (var file in EnumerateFilesSafely(packageRoot, cancellationToken)
+                     .OrderBy(file => GetRelativePath(packageRoot, file), StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            files.Add(new
+            {
+                path = GetRelativePath(packageRoot, file),
+                sha256 = CalculateSha256(file),
+                sizeBytes = new FileInfo(file).Length
+            });
+        }
+
+        return new
+        {
+            schemaVersion = 1,
+            packageType = "manual-efi-staging",
+            createdAtUtc = DateTimeOffset.UtcNow,
+            profile = new
+            {
+                profile.Id,
+                profile.Name,
+                profile.TimeoutSeconds,
+                profile.ShowToolsMenu,
+                profile.ThemeId,
+                profile.DefaultSelection,
+                profile.ScanInternal,
+                profile.ScanExternal,
+                profile.ScanOptical
+            },
+            upstream = new
+            {
+                repository = "https://git.code.sf.net/p/refind/code",
+                commit = upstreamCommit
+            },
+            efiBinary = new
+            {
+                path = "EFI/refind/refind_x64.efi",
+                architecture = "x86_64",
+                peFormat = "PE32+",
+                subsystem = "EFI Application",
+                sha256 = efiSha256,
+                sbatSectionPresent = efiInfo.HasSbatSection,
+                signatureStatus = "not-verified"
+            },
+            installation = new
+            {
+                installed = false,
+                firmwareBootEntryCreated = false,
+                secureBootKeysChanged = false,
+                nvramModified = false,
+                requiresManualReview = true
+            },
+            files
+        };
+    }
+
+    private static string BuildPackageNotes(BootProfile profile, string upstreamCommit, EfiImageInfo efiInfo)
+    {
+        var sbatStatus = efiInfo.HasSbatSection ? "present" : "not present";
+        return $"""
+            rEFInd Builder — manual EFI staging package
+
+            Layout:
+              EFI/refind/refind_x64.efi
+              EFI/refind/refind.conf
+              EFI/refind/icons/
+              EFI/refind/vars/
+              EFI/refind/themes/ (only when a non-default theme was selected)
+
+            Profile: {profile.Name}
+            Upstream source commit: {upstreamCommit}
+            SBAT section: {sbatStatus}
+            EFI signature status: NOT VERIFIED
+
+            This archive only stages files. It does NOT install rEFInd, create a firmware
+            boot entry, change EFI BootOrder/NVRAM, enrol Secure Boot keys, format a disk,
+            write to an EFI System Partition, or modify Windows boot files.
+
+            Review your firmware's Secure Boot state and the EFI binary's trust/signature
+            status before attempting to boot it. A PE32+ x86-64 image and an SBAT section
+            do not prove that firmware trusts the image or that the target hardware works.
+
+            The configuration uses use_nvram false. Keep EFI/refind/vars on a writable
+            filesystem; rEFInd stores its own runtime variables there.
+
+            The ZIP uses the conventional EFI/refind directory layout described by the
+            upstream rEFInd distribution instructions. Firmware registration or removable
+            media fallback-path setup is a separate, manual step.
+            """;
+    }
+
+    private static void CopyDirectorySafely(
+        string sourceDirectory,
+        string destinationDirectory,
+        CancellationToken cancellationToken)
+    {
+        var sourceAttributes = File.GetAttributes(sourceDirectory);
+        if ((sourceAttributes & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new InvalidDataException($"Nie można kopiować katalogu będącego punktem ponownej analizy: {sourceDirectory}");
+        }
+
+        Directory.CreateDirectory(destinationDirectory);
+
+        foreach (var directory in Directory.EnumerateDirectories(sourceDirectory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var attributes = File.GetAttributes(directory);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidDataException($"Zasoby nie mogą zawierać dowiązań ani punktów ponownej analizy: {directory}");
+            }
+
+            CopyDirectorySafely(
+                directory,
+                Path.Combine(destinationDirectory, Path.GetFileName(directory)),
+                cancellationToken);
+        }
+
+        foreach (var file in Directory.EnumerateFiles(sourceDirectory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var attributes = File.GetAttributes(file);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidDataException($"Zasoby nie mogą zawierać dowiązań ani punktów ponownej analizy: {file}");
+            }
+
+            File.Copy(file, Path.Combine(destinationDirectory, Path.GetFileName(file)), overwrite: false);
+        }
+    }
+
+    private static IEnumerable<string> EnumerateFilesSafely(
+        string directory,
+        CancellationToken cancellationToken)
+    {
+        foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var attributes = File.GetAttributes(file);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidDataException($"Pakiet nie może zawierać dowiązań ani punktów ponownej analizy: {file}");
+            }
+
+            yield return file;
+        }
+    }
+
+    private static string GetRelativePath(string root, string file) =>
+        Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/');
+
+    private static string CalculateSha256(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
+    private sealed record EfiImageInfo(bool HasSbatSection);
+}
