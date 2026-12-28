@@ -50,7 +50,10 @@ jobs:
           set -euo pipefail
           make -C third_party/refind clean
           make -C third_party/refind gnuefi
+          make -C third_party/refind fs
           test -s third_party/refind/refind/refind_x64.efi
+          test -d third_party/refind/drivers_x64
+          find third_party/refind/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' -print -quit | grep -q .
           file third_party/refind/refind/refind_x64.efi
           file third_party/refind/refind/refind_x64.efi | grep -q "PE32+ executable (EFI application) x86-64"
           objdump -h third_party/refind/refind/refind_x64.efi
@@ -62,7 +65,11 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           cp third_party/refind/refind/refind_x64.efi artifacts/refind_x64.efi
-          sha256sum artifacts/refind_x64.efi > artifacts/SHA256SUMS.txt
+          cp -a third_party/refind/drivers_x64 artifacts/drivers_x64
+          cp -a third_party/refind/fonts artifacts/fonts
+          cp -a third_party/refind/banners artifacts/banners
+          cp third_party/refind/filesystems/LICENSE*txt artifacts/drivers_x64/
+          sha256sum artifacts/refind_x64.efi artifacts/drivers_x64/*_x64.efi > artifacts/SHA256SUMS.txt
           {
             echo "artifact=refind_x64.efi"
             echo "signed=false"
@@ -73,6 +80,7 @@ jobs:
             echo "toolchain=$(gcc --version | head -n 1)"
             echo "gnu_efi=$(dpkg-query -W -f='${Version}' gnu-efi)"
             echo "sha256=$(sha256sum artifacts/refind_x64.efi | cut -d' ' -f1)"
+            echo "filesystem_driver_count=$(find artifacts/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' | wc -l | tr -d ' ')"
           } > artifacts/build-info.txt
 
       - name: Upload unsigned EFI build artifact
