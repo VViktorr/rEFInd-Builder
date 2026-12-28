@@ -124,7 +124,7 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
     private static IReadOnlyList<DisplayInfo> ReadDisplays(ICollection<string> warnings)
     {
         var monitorIds = ReadWmiInNamespace(
-            @"root\\wmi",
+            @"root\wmi",
             "SELECT InstanceName, Active, ManufacturerName, ProductCodeID, SerialNumberID, UserFriendlyName FROM WmiMonitorID",
             item => new MonitorEdid(
                 ReadString(item, "InstanceName") ?? string.Empty,
