@@ -1,0 +1,73 @@
+name: Build Patriot 6.3 XInput reference
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-patriot63-reference:
+    name: Build pinned Patriot 6.3 reference EFI
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Builder
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential binutils gnu-efi python3 tar
+
+      - name: Fetch and verify pinned Patriot 6.3 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(python3 -c 'import json; print(json.load(open("third_party/refind.lock.json"))["components"]["controllerResearch"]["commit"])')"
+          git clone --no-checkout https://github.com/VViktorr/rEFInd-XInput-Pad.git third_party/patriot-xinput-pad
+          git -C third_party/patriot-xinput-pad checkout --detach "$expected"
+          actual="$(git -C third_party/patriot-xinput-pad rev-parse HEAD)"
+          test "$actual" = "$expected"
+          echo "Patriot source commit: $actual"
+
+      - name: Run Patriot 6.3 protocol tests and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd third_party/patriot-xinput-pad
+          bash build.sh
+          test -s build/refind_x64.efi
+          file build/refind_x64.efi | grep -q "PE32+ executable (EFI application) x86-64"
+          objdump -h build/refind_x64.efi | grep -q "[.]sbat"
+
+      - name: Create reference artifact report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp third_party/patriot-xinput-pad/build/refind_x64.efi artifacts/patriot63_x64.efi
+          sha256sum artifacts/patriot63_x64.efi > artifacts/SHA256SUMS.txt
+          {
+            echo "artifact=patriot63_x64.efi"
+            echo "variant=Patriot-6.3-reference"
+            echo "signed=false"
+            echo "installed=false"
+            echo "architecture=x86_64"
+            echo "source_repository=https://github.com/VViktorr/rEFInd-XInput-Pad"
+            echo "source_commit=$(git -C third_party/patriot-xinput-pad rev-parse HEAD)"
+            echo "sha256=$(sha256sum artifacts/patriot63_x64.efi | cut -d' ' -f1)"
+            echo "hardware_profile=8BitDo-Ultimate-2-XInput"
+            echo "generic_hardware_compatibility=not-claimed"
+          } > artifacts/build-info.txt
+
+      - name: Upload separate Patriot 6.3 reference build
+        uses: actions/upload-artifact@v4
+        with:
+          name: patriot63-efi-reference-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
