@@ -75,6 +75,22 @@ public sealed class DisplayCorrelationAnalyzerTests
     }
 
     [Fact]
+    public void DoesNotEnablePatriotRoutingForAnUnrecognizedButMatchedDpHdmiPair()
+    {
+        var windows = Snapshot(
+            new DisplayInfo("Other TV", "DISPLAY\\XYZ1234", true, "XYZ", "1234", null, "HDMI", true),
+            new DisplayInfo("Other monitor", "DISPLAY\\ABC5678", true, "ABC", "5678", null, "DisplayPort", true));
+        var uefi = Report(
+            new UefiDisplayObservation("EDID vendor/product/bytes", 10000, 0x1234, 128),
+            new UefiDisplayObservation("EDID vendor/product/bytes", 20000, 0x5678, 128));
+
+        var result = _analyzer.Analyze(windows, uefi);
+
+        Assert.False(result.CanRecommendAutoSwitch);
+        Assert.Contains(result.Recommendations, item => item.Contains("GSM:7715") && item.Contains("GSM:C0A0"));
+    }
+
+    [Fact]
     public void ReportsMirrorFailureAndDoesNotRecommendAutomaticCloning()
     {
         var uefi = Report(
