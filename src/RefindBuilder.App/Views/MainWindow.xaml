@@ -247,7 +247,7 @@
                 <Border Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,0,0,20">
                     <StackPanel>
                         <TextBlock Text="Pakiet EFI — eksport ZIP" FontSize="18" FontWeight="Bold"/>
-                        <TextBlock Text="Połącz zbudowany plik rEFInd x86-64 z konfiguracją profilu, ikonami, licencjami i katalogiem vars. Wynikiem jest archiwum do ręcznej inspekcji."
+                        <TextBlock Text="Wybierz refind_x64.efi rozpakowany z artefaktu GitHub Actions razem z build-info.txt i SHA256SUMS.txt w tym samym folderze. Builder sprawdzi pochodzenie, hash, format PE32+, architekturę x86-64 i sekcję SBAT, a następnie dołączy konfigurację, ikony, licencje i katalog vars."
                                    Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,14"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
