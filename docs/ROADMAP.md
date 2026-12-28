@@ -22,19 +22,19 @@
 - [x] Pin canonical upstream rEFInd source as a separate Git submodule
 - [x] Record exact upstream and controller-research commits in a lock file
 - [x] Verify upstream submodule SHA in Windows CI
+- [x] Build unsigned x64 rEFInd EFI with GNU-EFI in Linux CI
+- [x] Validate PE architecture and SBAT section; upload SHA-256 build report
 - [ ] Add profile import/export and duplicate/delete workflows
 - [ ] Add more rEFInd settings with typed validation
-- [ ] Build and verify the pinned rEFInd EFI binary in a dedicated Linux CI job
 - [ ] Controller database and UEFI capability matrix
-- [ ] GOP/EDID diagnostics beyond Windows inventory
 - [ ] Review and port generic controller patches against the pinned upstream source
 
 ## MVP 0.3 — reproducible package
 
-- [ ] Stage EFI payload, configuration, theme assets and writable vars directory
-- [ ] Generate SHA-256 manifest and package report
+- [ ] Stage EFI payload, configuration, theme/icon assets and writable vars directory
+- [ ] Generate package-level SHA-256 manifest and package report
 - [ ] Export ZIP without writing to a physical disk
-- [ ] Secure Boot trust-chain diagnostics
+- [ ] Secure Boot trust-chain diagnostics and signing policy
 
 ## MVP 0.4 — installation
 
