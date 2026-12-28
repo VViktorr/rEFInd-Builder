@@ -802,7 +802,15 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DiagnosticModeSummary = report.ModeResults.Count == 0
                 ? "Brak zakończonych prób F1–F6 w logu."
                 : string.Join(Environment.NewLine, report.ModeResults.Select(item => $"F{item.Mode}: {item.ValidPackets}/{item.Reads} poprawnych, błędy {item.Errors}, utracone {item.DroppedSamples} — {(item.Async ? "async" : "sync")}"));
-            if (report.RecommendedControllerMode is { Length: 2 } recommended &&
+            var windowsHasPatriotReceiver = _latestWindowsSnapshot is not null &&
+                (_latestWindowsSnapshot.Controllers.Any(item =>
+                     string.Equals(item.VendorId, "2DC8", StringComparison.OrdinalIgnoreCase) &&
+                     item.ProductId is "310B" or "6013") ||
+                 _latestWindowsSnapshot.UsbDevices.Any(item =>
+                     string.Equals(item.VendorId, "2DC8", StringComparison.OrdinalIgnoreCase) &&
+                     item.ProductId is "310B" or "6013"));
+            if (windowsHasPatriotReceiver &&
+                report.RecommendedControllerMode is { Length: 2 } recommended &&
                 recommended[0] == 'F' &&
                 int.TryParse(recommended[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var modeNumber) &&
                 modeNumber is >= 1 and <= 6)
@@ -816,14 +824,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 SelectedPatriotBootDisplay = PatriotBootDisplayMode.MonitorDisplayPort;
                 PatriotAutoSwitchDisplay = true;
             }
-            if (displayCorrelation.HasHdmi && displayCorrelation.UefiEdidCount > 0)
+            if (displayCorrelation.CanRecommendAutoSwitch)
                 PatriotTelevisionUhd = displayCorrelation.HasUhdMode;
 
             var displayLines = new List<string>
             {
                 $"Windows: {displayCorrelation.WindowsDisplayCount} ekranów • UEFI EDID: {displayCorrelation.UefiEdidCount} • GOP: {displayCorrelation.GopHandleCount}",
                 $"Odrębny bufor GOP: {(displayCorrelation.HasSeparateGopBuffer ? "tak" : "niepotwierdzony")} • kopiowanie obrazu: {(displayCorrelation.MirrorBlitObserved ? "zaobserwowano" : "niepotwierdzone")}",
-                $"Wynik doboru: dopasowane ekrany {displayCorrelation.MatchedWindowsDisplayCount}; DP={displayCorrelation.HasDisplayPort}; HDMI={displayCorrelation.HasHdmi}; UHD={displayCorrelation.HasUhdMode}."
+                $"Wynik doboru: odbiornik 8BitDo w Windows={(windowsHasPatriotReceiver ? "wykryty" : "niepotwierdzony")}; dopasowane ekrany {displayCorrelation.MatchedWindowsDisplayCount}; DP={displayCorrelation.HasDisplayPort}; HDMI={displayCorrelation.HasHdmi}; UHD={displayCorrelation.HasUhdMode}."
             };
             displayLines.AddRange(displayCorrelation.Matches.Select(item => $"{item.UefiIdentity} → {item.WindowsMatch}. {item.Evidence}"));
             displayLines.AddRange(displayCorrelation.Recommendations);
