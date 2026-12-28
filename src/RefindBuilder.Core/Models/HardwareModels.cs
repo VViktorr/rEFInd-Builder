@@ -1,0 +1,59 @@
+namespace RefindBuilder.Core.Models;
+
+public enum FirmwareBootMode
+{
+    Unknown,
+    Uefi,
+    LegacyBios
+}
+
+public enum SecureBootState
+{
+    Unknown,
+    Enabled,
+    Disabled,
+    Unsupported
+}
+
+public enum PreBootSupport
+{
+    Unverified,
+    Confirmed,
+    Unsupported
+}
+
+public sealed record HostInfo(
+    string ComputerName,
+    string OperatingSystem,
+    string Architecture);
+
+public sealed record FirmwareInfo(
+    FirmwareBootMode BootMode,
+    SecureBootState SecureBoot,
+    string DetectionNotes);
+
+public sealed record GraphicsAdapterInfo(
+    string Name,
+    string? Manufacturer,
+    string? DriverVersion);
+
+public sealed record DisplayInfo(
+    string Name,
+    string? DeviceId,
+    bool IsConnected);
+
+public sealed record ControllerInfo(
+    string Name,
+    string? DeviceId,
+    string ConnectionType,
+    PreBootSupport PreBootSupport,
+    string SupportNote);
+
+public sealed record HardwareSnapshot(
+    DateTimeOffset CapturedAt,
+    HostInfo Host,
+    FirmwareInfo Firmware,
+    IReadOnlyList<GraphicsAdapterInfo> GraphicsAdapters,
+    IReadOnlyList<DisplayInfo> Displays,
+    IReadOnlyList<ControllerInfo> Controllers,
+    IReadOnlyList<string> DetectionWarnings);
