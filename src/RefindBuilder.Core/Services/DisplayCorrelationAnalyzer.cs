@@ -102,12 +102,15 @@ public sealed class DisplayCorrelationAnalyzer
                 item.Value1 >= 3840 && item.Value2 >= 2160);
         var matchedCount = matches.Count(item =>
             !item.WindowsMatch.StartsWith("Brak dokładnego", StringComparison.OrdinalIgnoreCase));
-        var matchedDisplayPort = matches.Count(item => string.Equals(item.WindowsConnectionType, "DisplayPort", StringComparison.OrdinalIgnoreCase));
+        var matchedDisplayPort = matches.Where(item => string.Equals(item.WindowsConnectionType, "DisplayPort", StringComparison.OrdinalIgnoreCase)).ToArray();
         var matchedHdmi = matches.Where(item => string.Equals(item.WindowsConnectionType, "HDMI", StringComparison.OrdinalIgnoreCase)).ToArray();
-        var canRecommendAutoSwitch = matchedDisplayPort > 0 && matchedHdmi.Length > 0;
-        bool? televisionUhdRecommendation = matchedHdmi.Any(item => item.EdidWidth >= 3840 && item.EdidHeight >= 2160)
+        var patriotMonitorMatched = matchedDisplayPort.Any(item => item.UefiIdentity == "GSM:7715");
+        var patriotTelevisionMatched = matchedHdmi.Any(item => item.UefiIdentity == "GSM:C0A0");
+        var canRecommendAutoSwitch = patriotMonitorMatched && patriotTelevisionMatched;
+        var patriotTelevisionEdid = matchedHdmi.FirstOrDefault(item => item.UefiIdentity == "GSM:C0A0");
+        bool? televisionUhdRecommendation = patriotTelevisionEdid?.EdidWidth >= 3840 && patriotTelevisionEdid.EdidHeight >= 2160
             ? true
-            : matchedHdmi.Any(item => item.EdidWidth.HasValue && item.EdidHeight.HasValue)
+            : patriotTelevisionEdid?.EdidWidth is not null && patriotTelevisionEdid.EdidHeight is not null
                 ? false
                 : null;
 
@@ -128,6 +131,8 @@ public sealed class DisplayCorrelationAnalyzer
 
         if (canRecommendAutoSwitch)
             recommendations.Add("Windows i UEFI potwierdzają co najmniej dwa dopasowane ekrany na DP i HDMI. Można wstępnie ustawić start na DP i automatyczne przełączanie TV po aktywności odbiornika; sprawdź oba wyjścia testem pasów.");
+        else if (matchedDisplayPort.Length > 0 && matchedHdmi.Length > 0)
+            recommendations.Add("Windows i UEFI widzą monitory DP oraz HDMI, ale identyfikatory nie odpowiadają parze GSM:7715 (DP) + GSM:C0A0 (HDMI), dla której Patriot 6.3 ma routing. Nie włączaj automatycznego przełączania Patriot dla innej pary bez portu i testu.");
         if (hasUhdMode)
             recommendations.Add("GOP/EDID zgłasza tryb 3840×2160. Można włączyć preferencję TV 4K, ale należy potwierdzić obraz testem HDMI 4K.");
         if (mirrorFailed)
