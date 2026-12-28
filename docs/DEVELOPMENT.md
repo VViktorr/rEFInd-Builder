@@ -24,9 +24,16 @@ When an existing checkout is missing the rEFInd source:
 
 The WPF application and Windows infrastructure test project target Windows. The Core project and its unit tests are platform-independent.
 
-## Upstream rEFInd source
+## Upstream rEFInd source and CI artifact
 
-The canonical source is pinned in third_party/refind. The gitlink commit and third_party/refind.lock.json must always agree. CI checks the actual submodule HEAD against that lock.
+The canonical source is pinned in third_party/refind. The gitlink commit and third_party/refind.lock.json must always agree. Windows CI checks the actual submodule HEAD against that lock.
+
+The separate Linux workflow uses the upstream GNU-EFI build target to produce refind_x64.efi. It validates that the output is a PE32+ x86-64 EFI application with an SBAT section and uploads:
+- refind_x64.efi
+- SHA256SUMS.txt
+- build-info.txt with upstream SHA and toolchain details
+
+Download the artifact from the corresponding GitHub Actions run. It is an unsigned development artifact, not a Secure Boot-ready release, tested hardware image or complete EFI package. Do not copy it to a live ESP simply because CI compiled it successfully.
 
 Do not advance the upstream pin simply by following master. Review the upstream commit, update the gitlink and lock file together, and keep the change in its own commit.
 
@@ -46,4 +53,4 @@ The Core project validates a BootProfile before generating refind.conf. The appl
 
 ## Current MVP scope
 
-The dashboard performs read-only hardware discovery. The profile editor manages local settings and a standalone configuration file. The pinned upstream source is present but not yet compiled into an EFI artifact by the Windows application or CI. No disk, firmware variable, Secure Boot key, or Windows boot file is changed.
+The dashboard performs read-only hardware discovery. The profile editor manages local settings and a standalone configuration file. The pinned upstream source now builds in CI, but packaging, Secure Boot trust handling and any disk/firmware installation operation remain separate milestones.
