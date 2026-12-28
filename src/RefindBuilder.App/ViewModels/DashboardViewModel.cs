@@ -64,6 +64,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         LoadProfilesCommand = new AsyncRelayCommand(LoadProfilesAsync, () => !IsProfileBusy);
         SaveProfileCommand = new AsyncRelayCommand(SaveProfileAsync, () => !IsProfileBusy);
         ApplySelectedProfileCommand = new RelayCommand(ApplySelectedProfile, () => SelectedProfile is not null);
+        NewProfileCommand = new RelayCommand(CreateNewProfile, () => !IsProfileBusy);
         GenerateConfigCommand = new RelayCommand(GenerateConfig, () => !IsProfileBusy);
         ExportConfigCommand = new RelayCommand(ExportGeneratedConfig, () =>
             !IsProfileBusy && !string.IsNullOrWhiteSpace(GeneratedConfigText));
@@ -78,6 +79,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public AsyncRelayCommand LoadProfilesCommand { get; }
     public AsyncRelayCommand SaveProfileCommand { get; }
     public RelayCommand ApplySelectedProfileCommand { get; }
+    public RelayCommand NewProfileCommand { get; }
     public RelayCommand GenerateConfigCommand { get; }
     public RelayCommand ExportConfigCommand { get; }
 
@@ -107,6 +109,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 SaveProfileCommand.NotifyCanExecuteChanged();
                 GenerateConfigCommand.NotifyCanExecuteChanged();
                 ExportConfigCommand.NotifyCanExecuteChanged();
+                NewProfileCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -318,6 +321,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         ApplyProfileToEditor(SelectedProfile);
         GenerateConfig();
         ProfileStatusText = $"Załadowano ustawienia profilu „{SelectedProfile.Name}” do edytora.";
+    }
+
+    private void CreateNewProfile()
+    {
+        SelectedProfile = null;
+        ApplyProfileToEditor(BootProfile.CreateDefault("New profile"));
+        GenerateConfig();
+        ProfileStatusText = "Nowy profil. Zapis utworzy osobny plik i nie nadpisze istniejącego profilu.";
     }
 
     private void ApplyProfileToEditor(BootProfile profile)
