@@ -93,7 +93,13 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         var provenance = VerifyBuildArtifactProvenance(efiPath, efiSha256, lockedCommit);
 
         var iconsSource = Path.Combine(assetsPath, "icons");
-        EnsureRequiredAssets(assetsPath, iconsSource);
+        var fontsSource = Path.Combine(assetsPath, "fonts");
+        var bannersSource = Path.Combine(assetsPath, "banners");
+        var driversSource = Path.Combine(Path.GetDirectoryName(efiPath)!, "drivers_x64");
+        EnsureRequiredAssets(assetsPath, iconsSource, fontsSource, bannersSource, driversSource);
+        var filesystemDrivers = VerifyFilesystemDriverArtifacts(
+            driversSource,
+            Path.Combine(Path.GetDirectoryName(efiPath)!, "SHA256SUMS.txt"));
 
         ThemePackageSource? themeSource = null;
         if (!string.Equals(request.Profile.ThemeId, "default", StringComparison.OrdinalIgnoreCase))
@@ -119,6 +125,9 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
             CopyDirectorySafely(iconsSource, Path.Combine(efiDirectory, "icons"), cancellationToken);
+            CopyDirectorySafely(fontsSource, Path.Combine(efiDirectory, "fonts"), cancellationToken);
+            CopyDirectorySafely(bannersSource, Path.Combine(efiDirectory, "banners"), cancellationToken);
+            CopyDirectorySafely(driversSource, Path.Combine(efiDirectory, "drivers_x64"), cancellationToken);
 
             foreach (var legalFile in new[] { "COPYING.txt", "LICENSE.txt", "CREDITS.txt", "README.txt" })
             {
@@ -181,6 +190,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
                 request.UpstreamCommit,
                 efiSha256,
                 efiInfo,
+                filesystemDrivers.Count,
                 provenance,
                 cancellationToken);
 
@@ -395,12 +405,88 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             $"Motyw '{themeId}' nie ma obsługiwanego pliku theme.conf. Dla tej wersji Buildera dostępny jest także upstreamowy układ motywu Snowy.");
     }
 
-    private static void EnsureRequiredAssets(string assetsPath, string iconsSource)
+    private static IReadOnlyList<string> VerifyFilesystemDriverArtifacts(
+        string driversDirectory,
+        string checksumsPath)
+    {
+        if (!File.Exists(checksumsPath))
+        {
+            throw new FileNotFoundException("Brak SHA256SUMS.txt w artefakcie EFI.", checksumsPath);
+        }
+
+        var checksumLines = File.ReadLines(checksumsPath)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2)
+            .ToArray();
+
+        var driverFiles = Directory.EnumerateFiles(
+                driversDirectory,
+                "*_x64.efi",
+                SearchOption.TopDirectoryOnly)
+            .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+            .ToArray();
+
+        if (driverFiles.Length == 0)
+        {
+            throw new InvalidDataException("Artefakt nie zawiera sterowników systemów plików x86-64.");
+        }
+
+        foreach (var driverPath in driverFiles)
+        {
+            var name = Path.GetFileName(driverPath);
+            var expected = checksumLines.FirstOrDefault(parts =>
+                parts[^1].Replace('\\', '/').EndsWith(
+                    $"drivers_x64/{name}",
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (expected is null)
+            {
+                throw new InvalidDataException($"SHA256SUMS.txt nie zawiera sterownika {name}.");
+            }
+
+            var actual = CalculateSha256(driverPath);
+            if (!string.Equals(expected[0], actual, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"SHA-256 sterownika {name} nie zgadza się z SHA256SUMS.txt.");
+            }
+
+            _ = InspectEfiImage(driverPath);
+        }
+
+        return driverFiles.Select(Path.GetFileName).Where(name => name is not null).Cast<string>().ToArray();
+    }
+
+    private static void EnsureRequiredAssets(
+        string assetsPath,
+        string iconsSource,
+        string fontsSource,
+        string bannersSource,
+        string driversSource)
     {
         if (!Directory.Exists(iconsSource) ||
             !Directory.EnumerateFiles(iconsSource, "*.png", SearchOption.TopDirectoryOnly).Any())
         {
             throw new DirectoryNotFoundException("Katalog ikon rEFInd jest niekompletny.");
+        }
+
+        foreach (var item in new[]
+        {
+            (Path: fontsSource, Pattern: "*.png", Message: "Nie znaleziono fontów PNG upstream rEFInd."),
+            (Path: bannersSource, Pattern: "*.png", Message: "Nie znaleziono banerów PNG upstream rEFInd.")
+        })
+        {
+            if (!Directory.Exists(item.Path) ||
+                !Directory.EnumerateFiles(item.Path, item.Pattern, SearchOption.TopDirectoryOnly).Any())
+            {
+                throw new DirectoryNotFoundException(item.Message);
+            }
+        }
+
+        if (!Directory.Exists(driversSource) ||
+            !Directory.EnumerateFiles(driversSource, "*_x64.efi", SearchOption.TopDirectoryOnly).Any())
+        {
+            throw new DirectoryNotFoundException(
+                "Brak zbudowanych sterowników systemów plików x86-64. Pobierz pełny artefakt z workflow Build rEFInd EFI.");
         }
 
         foreach (var fileName in new[] { "COPYING.txt", "LICENSE.txt", "CREDITS.txt", "README.txt", "refind.lock.json" })
@@ -513,6 +599,7 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
         string upstreamCommit,
         string efiSha256,
         EfiImageInfo efiInfo,
+        int filesystemDriverCount,
         EfiBuildProvenance provenance,
         CancellationToken cancellationToken)
     {
@@ -566,7 +653,9 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
                 subsystem = "EFI Application",
                 sha256 = efiSha256,
                 sbatSectionPresent = efiInfo.HasSbatSection,
-                signatureStatus = "not-verified"
+                signatureStatus = "not-verified",
+                filesystemDriverCount,
+                filesystemDriversSigned = false
             },
             installation = new
             {
@@ -609,8 +698,8 @@ public sealed class EfiPackageBuilder : IEfiPackageBuilder
             The configuration uses use_nvram false. Keep EFI/refind/vars on a writable
             filesystem; rEFInd stores its own runtime variables there.
 
-            The ZIP uses the conventional EFI/refind directory layout described by the
-            upstream rEFInd distribution instructions. Firmware registration or removable
+            The ZIP includes the upstream font and banner resources plus the x64 filesystem
+            drivers produced by the matching CI build. Firmware registration or removable
             media fallback-path setup is a separate, manual step.
             """;
     }
