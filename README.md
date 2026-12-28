@@ -11,7 +11,8 @@ Implemented in this branch:
 - Read-only Windows hardware discovery for CPU, graphics adapters, displays, recognizable game controllers and USB VID/PID identifiers.
 - Firmware boot-mode and Secure Boot state lookup through Windows registry values.
 - Preliminary compatibility assessment with blockers, warnings and informational findings.
-- Locally stored JSON boot profiles with load, edit, save and new-profile workflows.
+- Local JSON boot-profile management: new, load, edit, save, duplicate, delete with confirmation, import and export.
+- Imported profiles are validated and receive new local IDs to prevent accidental replacement of existing profiles.
 - Validated rEFInd configuration preview and export to a standalone refind.conf file.
 - Pinned official rEFInd upstream source as a Git submodule, with an explicit commit lock and CI verification.
 - Linux CI builds an unsigned x64 rEFInd EFI binary plus x64 filesystem drivers using GNU-EFI, verifies PE architecture/subsystems and SBAT, and publishes build-info.txt plus SHA256SUMS.txt.
@@ -50,7 +51,7 @@ The rEFInd EFI and filesystem drivers are built separately on Ubuntu using GNU-E
 
 ## Profile data
 
-Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized.
+Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export preserves the selected profile settings.
 
 ## Package output
 
