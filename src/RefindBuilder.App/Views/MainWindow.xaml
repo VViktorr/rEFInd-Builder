@@ -156,6 +156,94 @@
                     </Border>
                 </UniformGrid>
 
+                <Border Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="18" Margin="0,6,0,20">
+                    <StackPanel>
+                        <TextBlock Text="Profile startowe i konfiguracja" FontSize="18" FontWeight="Bold"/>
+                        <TextBlock Text="Ustaw parametry rEFInd, zapisz profil lokalnie i wygeneruj podgląd refind.conf."
+                                   Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,5,0,16"/>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                                      DisplayMemberPath="Name" MinHeight="34" VerticalContentAlignment="Center"
+                                      ToolTip="Zapisane lokalnie profile"/>
+                            <Button Grid.Column="1" Command="{Binding LoadProfilesCommand}" Content="Odśwież" Margin="8,0,0,0"/>
+                            <Button Grid.Column="2" Command="{Binding ApplySelectedProfileCommand}" Content="Wczytaj wybrany" Margin="8,0,0,0"/>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,14,0">
+                                <TextBlock Text="NAZWA PROFILU" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <TextBox Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,12" Padding="9"/>
+
+                                <TextBlock Text="TIMEOUT (SEKUNDY)" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <TextBox Text="{Binding TimeoutSecondsText, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,4" Padding="9"/>
+                                <TextBlock Text="0 = brak automatycznego uruchomienia; menu czeka na wybór."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                                <TextBlock Text="DOMYŚLNY WYBÓR (OPCJONALNIE)" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <TextBox Text="{Binding DefaultSelection, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,4" Padding="9"/>
+                                <TextBlock Text="Nazwa elementu menu rEFInd. Po ustawieniu i timeout większym od 0 może uruchomić się automatycznie."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                                <TextBlock Text="THEME ID" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <TextBox Text="{Binding ThemeId, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,4" Padding="9"/>
+                                <TextBlock Text="Na tym etapie Theme ID jest zapisywany w profilu; paczka plików motywu będzie dodana później."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                                <TextBlock Text="WYSZUKIWANIE SYSTEMÓW" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <CheckBox Content="Dyski wewnętrzne" IsChecked="{Binding ScanInternal}" Margin="0,8,0,0" Foreground="{StaticResource TextBrush}"/>
+                                <CheckBox Content="Dyski zewnętrzne / USB" IsChecked="{Binding ScanExternal}" Margin="0,8,0,0" Foreground="{StaticResource TextBrush}"/>
+                                <CheckBox Content="Nośniki optyczne" IsChecked="{Binding ScanOptical}" Margin="0,8,0,14" Foreground="{StaticResource TextBrush}"/>
+                                <CheckBox Content="Pokaż narzędzia rEFInd" IsChecked="{Binding ShowToolsMenu}" Margin="0,0,0,14" Foreground="{StaticResource TextBrush}"/>
+
+                                <TextBlock Text="NOTATKI DO PROFILU" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                                <TextBox Text="{Binding ProfileNotes, UpdateSourceTrigger=PropertyChanged}"
+                                         MinHeight="82" MaxHeight="110" AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto" Margin="0,6,0,14" Padding="9"/>
+
+                                <WrapPanel HorizontalAlignment="Left">
+                                    <Button Command="{Binding NewProfileCommand}" Content="Nowy" Margin="0,0,8,8"/>
+                                    <Button Command="{Binding SaveProfileCommand}" Content="Zapisz profil" Margin="0,0,8,8"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{Binding ProfileStatusText}" Foreground="{StaticResource MutedBrush}"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,4,0,14"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="PODGLĄD REFind.CONF" Foreground="{StaticResource MutedBrush}"
+                                       FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Command="{Binding GenerateConfigCommand}" Content="Generuj ponownie" Margin="8,0,8,0"/>
+                            <Button Grid.Column="2" Command="{Binding ExportConfigCommand}" Content="Eksportuj .conf"/>
+                        </Grid>
+                        <TextBox Text="{Binding GeneratedConfigText}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11"
+                                 Height="190" Margin="0,10,0,0" Padding="12"
+                                 Background="{StaticResource PanelAltBrush}" Foreground="{StaticResource TextBrush}"
+                                 BorderBrush="#343D4C"/>
+                        <TextBlock Text="Eksport zapisuje wyłącznie plik tekstowy refind.conf. Nie instaluje bootloadera ani nie zapisuje niczego na ESP/USB."
+                                   Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <Grid Margin="0,2,0,13">
                     <TextBlock Text="Weryfikacja i uwagi" FontSize="18" FontWeight="Bold"/>
                     <TextBlock Text="{Binding CompatibilitySummary}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11"/>
