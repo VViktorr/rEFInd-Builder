@@ -16,6 +16,7 @@ public partial class App : Application
         var profileValidator = new BootProfileValidator();
         IHardwareProbe hardwareProbe = new WindowsHardwareProbe();
         IProfileRepository profileRepository = new JsonProfileRepository(profileValidator);
+        IProfileFileDialogService profileFileDialogService = new WpfProfileFileDialogService();
         var preflightValidator = new PreflightValidator();
         var configGenerator = new RefindConfigGenerator(profileValidator);
         ITextFileExportDialog fileExportDialog = new WpfTextFileExportDialog();
@@ -29,6 +30,7 @@ public partial class App : Application
             hardwareProbe,
             preflightValidator,
             profileRepository,
+            profileFileDialogService,
             profileValidator,
             configGenerator,
             fileExportDialog,
