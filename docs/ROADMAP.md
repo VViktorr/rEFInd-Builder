@@ -17,6 +17,9 @@
 ## MVP 0.2 — profile and source integration
 
 - [x] Save, load and edit hardware/boot profiles locally
+- [x] Duplicate and delete profiles with explicit confirmation
+- [x] Validated JSON profile import/export
+- [x] Imported profiles receive a new local GUID to avoid replacing existing profiles
 - [x] Generate rEFInd configuration preview from a validated profile
 - [x] Export standalone refind.conf with a user-selected path
 - [x] Pin canonical upstream rEFInd source as a separate Git submodule
@@ -29,7 +32,6 @@
 - [x] Stage EFI, generated configuration, icons, fonts, banners, drivers, legal notices and optional upstream theme into ZIP
 - [x] Verify build-info.txt, SHA256SUMS.txt, EFI PE headers, driver count and upstream lock before packaging
 - [x] Add package manifest and package-level SHA256SUMS.txt
-- [ ] Add profile import/export and duplicate/delete workflows
 - [ ] Controller database and UEFI capability matrix
 - [ ] Review and port generic controller patches against the pinned upstream source
 
