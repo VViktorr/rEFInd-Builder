@@ -55,6 +55,28 @@ public sealed class BootProfileValidatorTests
         Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_DEFAULT_SELECTION_INVALID");
     }
 
+    [Theory]
+    [InlineData(121)]
+    [InlineData(200)]
+    public void SelectedControllerNameCannotExceedMaximumLength(int length)
+    {
+        var profile = BootProfile.CreateDefault() with { SelectedControllerName = new string('x', length) };
+
+        var result = _validator.Validate(profile);
+
+        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_CONTROLLER_NAME_INVALID");
+    }
+
+    [Fact]
+    public void SelectedControllerNameCannotContainControlCharacters()
+    {
+        var profile = BootProfile.CreateDefault() with { SelectedControllerName = "Xbox\nController" };
+
+        var result = _validator.Validate(profile);
+
+        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_CONTROLLER_NAME_INVALID");
+    }
+
     [Fact]
     public void AtLeastOneScanLocationIsRequired()
     {
