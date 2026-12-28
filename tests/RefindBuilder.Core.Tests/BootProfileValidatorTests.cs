@@ -69,13 +69,12 @@ public sealed class BootProfileValidatorTests
 
         Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_SCAN_MODE_EMPTY");
     }
-}
 
     [Theory]
     [InlineData("../outside")]
-    [InlineData("..\\\\outside")]
+    [InlineData("..\\outside")]
     [InlineData("theme/name")]
-    [InlineData("theme\\\\name")]
+    [InlineData("theme\\name")]
     [InlineData("theme name")]
     public void ThemeIdCannotEscapeThemeDirectory(string themeId)
     {
