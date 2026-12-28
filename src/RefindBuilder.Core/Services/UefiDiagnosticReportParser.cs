@@ -9,7 +9,7 @@ public sealed record UefiDiagnosticFinding(string Severity, string Title, string
 
 public sealed record UefiControllerModeResult(int Mode, int Reads, int ValidPackets, int Timeouts, int Errors, int UnknownPackets, int IdleReads, int DroppedSamples, bool Async, bool? AsyncStarted);
 
-public sealed record UefiDisplayObservation(string Event, int Value1, int Value2, int Value3);
+public sealed record UefiDisplayObservation(string Event, int Value1, int Value2, int Value3, int? PathId = null);
 
 public sealed record UefiDiagnosticReport(
     string SourceFile,
@@ -285,6 +285,7 @@ public sealed class UefiDiagnosticReportParser
     {
         var observations = new List<UefiDisplayObservation>();
         var currentGopPath = 0;
+        int? currentEdidPath = null;
 
         foreach (var line in graphicsLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -295,11 +296,13 @@ public sealed class UefiDiagnosticReportParser
                 observations.Add(new("GOP handle/primary/separate",
                     currentGopPath,
                     ParseDecimal(gop.Groups["primary"].Value),
-                    ParseDecimal(gop.Groups["separate"].Value)));
+                    ParseDecimal(gop.Groups["separate"].Value),
+                    currentGopPath));
                 observations.Add(new("GOP width/height/stride",
                     ParseDecimal(gop.Groups["width"].Value),
                     ParseDecimal(gop.Groups["height"].Value),
-                    ParseDecimal(gop.Groups["modes"].Value)));
+                    ParseDecimal(gop.Groups["modes"].Value),
+                    currentGopPath));
                 continue;
             }
 
@@ -314,17 +317,20 @@ public sealed class UefiDiagnosticReportParser
                 observations.Add(new("GOP index/mask FHD UW UHD/format",
                     currentGopPath,
                     flags,
-                    ParseDecimal(mode.Groups["stride"].Value)));
+                    ParseDecimal(mode.Groups["stride"].Value),
+                    currentGopPath));
                 continue;
             }
 
             var edid = EdidPattern.Match(line.Trim());
             if (edid.Success)
             {
+                currentEdidPath = ParseDecimal(edid.Groups["path"].Value);
                 observations.Add(new("EDID vendor/product/bytes",
                     ToInt(ParseHex(edid.Groups["vendor"].Value)),
                     ToInt(ParseHex(edid.Groups["product"].Value)),
-                    ParseDecimal(edid.Groups["blocks"].Value)));
+                    ParseDecimal(edid.Groups["blocks"].Value),
+                    currentEdidPath));
                 continue;
             }
 
@@ -334,7 +340,8 @@ public sealed class UefiDiagnosticReportParser
                 observations.Add(new("EDID DTD width/height",
                     ParseDecimal(dtd.Groups["width"].Value),
                     ParseDecimal(dtd.Groups["height"].Value),
-                    ParseDecimal(dtd.Groups["clock"].Value)));
+                    ParseDecimal(dtd.Groups["clock"].Value),
+                    currentEdidPath));
             }
         }
 
