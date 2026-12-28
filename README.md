@@ -14,8 +14,8 @@ Implemented in this branch:
 - Locally stored JSON boot profiles with load, edit, save and new-profile workflows.
 - Validated rEFInd configuration preview and export to a standalone refind.conf file.
 - Pinned official rEFInd upstream source as a Git submodule, with an explicit commit lock and CI verification.
-- Linux CI builds an unsigned x64 rEFInd EFI binary, verifies PE32+ x86-64 and SBAT, and publishes build-info.txt plus SHA256SUMS.txt.
-- Offline ZIP package staging: validates the selected CI artifact's metadata and SHA-256, then stages EFI/refind, generated configuration, upstream icons and notices, an optional selected theme, vars/ and a package manifest.
+- Linux CI builds an unsigned x64 rEFInd EFI binary plus x64 filesystem drivers using GNU-EFI, verifies PE architecture/subsystems and SBAT, and publishes build-info.txt plus SHA256SUMS.txt.
+- Offline ZIP package staging: validates the selected CI artifact's metadata and SHA-256, then stages EFI/refind, generated configuration, icons, fonts, banners, x64 filesystem drivers, legal notices, an optional selected theme, writable vars/ and a package manifest.
 - Separate, commit-pinned reference to the experimental Patriot controller project; its hardware-specific EFI code is not automatically included.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
 
@@ -46,7 +46,7 @@ Requirements: Windows 10/11 x64 and .NET 10 SDK.
     dotnet test .\RefindBuilder.sln --configuration Release
     dotnet run --project .\src\RefindBuilder.App\RefindBuilder.App.csproj
 
-The rEFInd EFI binary is built separately on Ubuntu using GNU-EFI. Download and extract the CI artifact so that refind_x64.efi, build-info.txt and SHA256SUMS.txt are in the same folder. The Builder verifies these files and the pinned upstream commit before packaging.
+The rEFInd EFI and filesystem drivers are built separately on Ubuntu using GNU-EFI. Download and extract the entire Linux CI artifact; keep refind_x64.efi, build-info.txt, SHA256SUMS.txt and the drivers_x64/ directory together. The artifact also includes fonts/ and banners/. The Builder verifies the binary and every filesystem driver against the metadata before packaging.
 
 ## Profile data
 
@@ -54,7 +54,9 @@ Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files
 
 ## Package output
 
-The ZIP contains a manually reviewable directory tree under EFI/refind/ with refind_x64.efi, refind.conf, icons, legal notices, vars/ and an optional selected upstream theme. It also contains a package manifest and SHA256SUMS.txt. The PE image must be x86-64 PE32+ with the EFI Application subsystem. EFI signature trust is not checked.
+The ZIP contains a manually reviewable directory tree under EFI/refind/ with refind_x64.efi, refind.conf, icons/, fonts/, banners/, drivers_x64/, legal notices, vars/ and an optional selected upstream theme. It also contains a package manifest, a provenance copy of the build report and SHA256SUMS.txt. The main binary must be x86-64 PE32+ EFI Application; filesystem drivers must be x86-64 PE32+ EFI Boot Service Drivers. The EFI signatures are not verified.
+
+Currently supported theme choices in the UI are default and the upstream Snowy theme.
 
 ## Safety
 
@@ -62,4 +64,4 @@ The application only reads system information and writes local profile files, a 
 
 Generated configuration uses timeout 0 by default, so the rEFInd menu waits for user input instead of automatically starting a selected OS. Selecting a non-empty default target together with a positive timeout can change that behaviour.
 
-The ZIP is a staging archive, not an installer or Secure Boot-ready release. The EFI signature is not verified; a PE32+ image and an SBAT section do not prove that firmware trusts it or that the target hardware works.
+The ZIP is a staging archive, not an installer or Secure Boot-ready release. The EFI signatures are not verified; PE format and SBAT metadata do not prove that firmware trusts the binaries or that the target hardware works.
