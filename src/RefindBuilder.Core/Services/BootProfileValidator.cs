@@ -54,6 +54,13 @@ public sealed class BootProfileValidator
             issues.Add(new("PROFILE_DEFAULT_SELECTION_INVALID", "Default selection may contain only letters, numbers, spaces, dots, commas, plus signs and hyphens; quotes and line breaks are not allowed."));
         }
 
+        if (profile.SelectedControllerName is null ||
+            profile.SelectedControllerName.Length > 120 ||
+            profile.SelectedControllerName.Any(char.IsControl))
+        {
+            issues.Add(new("PROFILE_CONTROLLER_NAME_INVALID", "Selected controller name cannot exceed 120 characters or contain control characters."));
+        }
+
         if (!profile.ScanInternal && !profile.ScanExternal && !profile.ScanOptical)
         {
             issues.Add(new("PROFILE_SCAN_MODE_EMPTY", "Select at least one boot-loader scan location."));
