@@ -54,6 +54,11 @@ jobs:
           test -s third_party/refind/refind/refind_x64.efi
           test -d third_party/refind/drivers_x64
           find third_party/refind/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' -print -quit | grep -q .
+          while IFS= read -r driver; do
+            file "$driver"
+            file "$driver" | grep -Eq "PE32\+ executable.*x86-64"
+            objdump -h "$driver" | grep -q "[.]sbat"
+          done < <(find third_party/refind/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' | sort)
           file third_party/refind/refind/refind_x64.efi
           file third_party/refind/refind/refind_x64.efi | grep -q "PE32+ executable (EFI application) x86-64"
           objdump -h third_party/refind/refind/refind_x64.efi
