@@ -12,7 +12,8 @@ public sealed record BootProfile(
     bool ScanInternal = true,
     bool ScanExternal = true,
     bool ScanOptical = true,
-    string SelectedControllerName = "")
+    string SelectedControllerName = "",
+    Patriot63Settings? Patriot63 = null)
 {
     public static BootProfile CreateDefault(string name = "Default profile") =>
         new(
@@ -26,7 +27,8 @@ public sealed record BootProfile(
             DefaultSelection: string.Empty,
             ScanInternal: true,
             ScanExternal: true,
-            ScanOptical: true);
+            ScanOptical: true,
+            Patriot63: Patriot63Settings.CreateDefault());
 }
 
 public sealed record ProfileValidationIssue(
