@@ -94,9 +94,11 @@ public sealed class JsonProfileRepositoryTests
     public async Task ImportAsync_RejectsInvalidProfileAndDoesNotSaveIt()
     {
         var root = CreateTemporaryDirectory();
+        var profileDirectory = Path.Combine(root, "profiles");
+        Directory.CreateDirectory(profileDirectory);
         try
         {
-            var repository = new JsonProfileRepository(new BootProfileValidator(), root);
+            var repository = new JsonProfileRepository(new BootProfileValidator(), profileDirectory);
             var invalid = BootProfile.CreateDefault("Invalid imported profile") with { TimeoutSeconds = 500 };
             var filePath = Path.Combine(root, "invalid.json");
             await File.WriteAllTextAsync(filePath, JsonSerializer.Serialize(invalid));
