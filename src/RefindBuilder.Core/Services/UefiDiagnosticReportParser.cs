@@ -81,21 +81,13 @@ public sealed class UefiDiagnosticReportParser
         ArgumentNullException.ThrowIfNull(firmwareLog);
         ArgumentNullException.ThrowIfNull(graphicsLog);
 
-        var events = firmwareLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => (Line: line, Match: TracePattern.Match(line)))
-            .Where(item => item.Match.Success)
-            .Select(item => new TraceEvent(
-                item.Match.Groups["event"].Value.Trim(),
-                ParseHex(item.Match.Groups["a"].Value),
-                ParseHex(item.Match.Groups["b"].Value),
-                ParseHex(item.Match.Groups["c"].Value),
-                item.Line))
-            .ToArray();
+        var allFirmwareEvents = ParseTraceEvents(firmwareLog);
+        var events = allFirmwareEvents.Where(item => IsControllerTrace(item.Name)).ToArray();
 
         var findings = new List<UefiDiagnosticFinding>();
         var evidence = new List<string>();
         var modeResults = ParseModeResults(events);
-        var displayTraceEvents = ParseTraceEvents(firmwareLog)
+        var displayTraceEvents = allFirmwareEvents
             .Concat(ParseTraceEvents(graphicsLog))
             .Where(item => item.Name.StartsWith("GOP index/current/max", StringComparison.OrdinalIgnoreCase) ||
                            item.Name.StartsWith("GOP width/height/stride", StringComparison.OrdinalIgnoreCase) ||
@@ -258,6 +250,18 @@ public sealed class UefiDiagnosticReportParser
             findings,
             evidence);
     }
+
+    private static bool IsControllerTrace(string name) =>
+        name.StartsWith("xpad ", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("mode/", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("timeouts/errors/changes", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("unknown/idle/dropped", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("async start", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("XInput length/endpoint/mode", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("unknown length/first4", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("read error", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("disconnect", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("AUTO finished no key", StringComparison.OrdinalIgnoreCase);
 
     private static IReadOnlyList<TraceEvent> ParseTraceEvents(string text)
     {
