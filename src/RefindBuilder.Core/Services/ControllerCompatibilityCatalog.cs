@@ -53,13 +53,15 @@ public sealed class ControllerCompatibilityCatalog
             .OrderByDescending(entry => EvidencePriority(entry.Evidence))
             .First();
 
-        var hardwareTested = strongest.Evidence == ControllerEvidenceLevel.HardwareTest;
+        var hardwareTested = strongest.HasCompleteHardwareTestEvidence;
         var status = hardwareTested
             ? strongest.Status
             : ControllerCompatibilityStatus.Unknown;
         var explanation = hardwareTested
-            ? strongest.EvidenceNote
-            : $"Rozpoznano {strongest.Name}, ale dowód ({strongest.Evidence}) nie potwierdza działania w UEFI. {strongest.EvidenceNote}";
+            ? $"{strongest.EvidenceNote} Test: {strongest.TestedPlatform}; firmware: {strongest.TestedFirmware}; data: {strongest.TestedAt:yyyy-MM-dd}; źródło: {strongest.EvidenceReference}."
+            : strongest.Evidence == ControllerEvidenceLevel.HardwareTest
+                ? $"Wpis {strongest.Name} ma etykietę HardwareTest, ale brakuje pełnego kontekstu testu (źródło, platforma, firmware i data). Status pozostaje nieznany. {strongest.EvidenceNote}"
+                : $"Rozpoznano {strongest.Name}, ale dowód ({strongest.Evidence}) nie potwierdza działania w UEFI. {strongest.EvidenceNote}";
 
         return new ControllerCompatibilityMatch(status, strongest.Evidence, strongest.Name, explanation);
     }
