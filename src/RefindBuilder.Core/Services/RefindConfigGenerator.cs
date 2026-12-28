@@ -40,6 +40,7 @@ public sealed class RefindConfigGenerator
         builder.AppendLine($"timeout {profile.TimeoutSeconds}");
         builder.AppendLine();
         builder.AppendLine("# Store rEFInd's own state on the installation volume, not in EFI NVRAM.");
+        builder.AppendLine("# The final package must provide a writable vars/ directory beside the rEFInd binary.");
         builder.AppendLine("# This does not control Secure Boot keys or firmware BootOrder.");
         builder.AppendLine("use_nvram false");
         builder.AppendLine();
