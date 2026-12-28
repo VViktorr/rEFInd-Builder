@@ -36,7 +36,7 @@ public sealed class DisplayCorrelationAnalyzer
     {
         ArgumentNullException.ThrowIfNull(uefi);
 
-        var windowsDisplays = windows?.Displays ?? Array.Empty<DisplayInfo>();
+        var windowsDisplays = windows?.Displays.Where(item => item.IsActive != false).ToArray() ?? Array.Empty<DisplayInfo>();
         var observations = uefi.DisplayObservations;
         var edidEvents = observations
             .Where(item => item.Event.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase))
