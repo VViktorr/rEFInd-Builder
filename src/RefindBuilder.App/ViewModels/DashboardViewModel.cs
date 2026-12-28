@@ -124,7 +124,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public AsyncRelayCommand BuildPackageCommand { get; }
 
     public ObservableCollection<CompatibilityIssueItem> Issues { get; } = [];
-    public ObservableCollection<string> ControllerChoices { get; } = ["Xbox Controller", "8BitDo Controller", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler"];
+    public ObservableCollection<string> ControllerChoices { get; } = ["Xbox Controller", "8BitDo Ultimate 2 (Patriot 6.3 reference)", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler"];
     public ObservableCollection<BootProfile> Profiles { get; } = [];
     public IReadOnlyList<string> ThemeOptions { get; } = ["default", "snowy"];
 
@@ -190,7 +190,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         {
             if (SetProperty(ref _selectedControllerChoice, value))
             {
-                ControllerAssessment = ControllerCompatibilityCatalog.ManualSelection(value).Explanation;
+                ControllerAssessment = value.StartsWith("8BitDo Ultimate 2", StringComparison.OrdinalIgnoreCase)
+                    ? _controllerCatalog.Match("2DC8", "310B").Explanation
+                    : ControllerCompatibilityCatalog.ManualSelection(value).Explanation;
             }
         }
     }
