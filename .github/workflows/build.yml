@@ -60,5 +60,16 @@ jobs:
             }
           }
 
+      - name: Publish Windows application
+        run: dotnet publish .\src\RefindBuilder.App\RefindBuilder.App.csproj --configuration Release --runtime win-x64 --self-contained true --output .\artifacts\rEFInd-Builder-win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: rEFInd-Builder-win-x64
+          path: .\artifacts\rEFInd-Builder-win-x64\
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Test
         run: dotnet test .\RefindBuilder.sln --configuration Release --no-build
