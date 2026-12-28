@@ -302,15 +302,32 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             ControllerChoices.Clear();
             foreach (var choice in new[] { "Xbox Controller", "8BitDo Controller", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler" })
                 ControllerChoices.Add(choice);
-            foreach (var controller in snapshot.Controllers.Select(item => item.Name).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase))
-                if (!ControllerChoices.Contains(controller, StringComparer.OrdinalIgnoreCase)) ControllerChoices.Add(controller);
-            if (string.IsNullOrWhiteSpace(SelectedControllerChoice) && snapshot.Controllers.Count > 0)
-                SelectedControllerChoice = snapshot.Controllers[0].Name;
+            var detectedControllerChoices = snapshot.Controllers
+                .Select((item, index) => new
+                {
+                    Item = item,
+                    Label = $"{item.Name} ({item.ConnectionType})" +
+                        (item.VendorId is not null && item.ProductId is not null
+                            ? $" [VID_{item.VendorId}&PID_{item.ProductId}]"
+                            : string.Empty) +
+                        $" — urządzenie {index + 1}"
+                })
+                .ToArray();
+            foreach (var detected in detectedControllerChoices)
+                ControllerChoices.Add(detected.Label);
+            if (string.IsNullOrWhiteSpace(SelectedControllerChoice) && detectedControllerChoices.Length > 0)
+                SelectedControllerChoice = detectedControllerChoices[0].Label;
 
             ControllerSummary = snapshot.Controllers.Count == 0
                 ? "Nie wykryto znanego kontrolera"
-                : string.Join(Environment.NewLine, snapshot.Controllers.Select(item =>
-                    $"{item.Name} ({item.ConnectionType}) — UEFI: niezweryfikowane"));
+                : string.Join(Environment.NewLine, detectedControllerChoices.Select(detected =>
+                {
+                    var item = detected.Item;
+                    var identity = item.VendorId is not null && item.ProductId is not null
+                        ? $" VID:{item.VendorId} PID:{item.ProductId}"
+                        : " VID/PID: brak danych";
+                    return $"{detected.Label}{identity}{Environment.NewLine}PnP: {item.DeviceId ?? "brak identyfikatora"}{Environment.NewLine}UEFI: niezweryfikowane";
+                }));
 
             UsbSummary = snapshot.UsbDevices.Count == 0
                 ? "Nie wykryto urządzeń USB"
