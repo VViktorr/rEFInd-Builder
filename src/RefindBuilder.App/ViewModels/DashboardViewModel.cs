@@ -320,6 +320,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         private set => SetProperty(ref _packageSha256Text, value);
     }
 
+    public string DiagnosticSummary { get => _diagnosticSummary; private set => SetProperty(ref _diagnosticSummary, value); }
+    public string DiagnosticSource { get => _diagnosticSource; private set => SetProperty(ref _diagnosticSource, value); }
+    public string DiagnosticRecommendedMode { get => _diagnosticRecommendedMode; private set => SetProperty(ref _diagnosticRecommendedMode, value); }
+    public string DiagnosticModeSummary { get => _diagnosticModeSummary; private set => SetProperty(ref _diagnosticModeSummary, value); }
+    public string DiagnosticDisplaySummary { get => _diagnosticDisplaySummary; private set => SetProperty(ref _diagnosticDisplaySummary, value); }
+    public string DiagnosticEvidenceText { get => _diagnosticEvidenceText; private set => SetProperty(ref _diagnosticEvidenceText, value); }
+
     private async Task ScanAsync()
     {
         IsScanning = true;
