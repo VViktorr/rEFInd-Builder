@@ -74,6 +74,18 @@ public sealed class RefindConfigGeneratorTests
     }
 
     [Fact]
+    public void ProfileNameControlCharacters_AreRemovedFromGeneratedComment()
+    {
+        var profile = BootProfile.CreateDefault("Gaming\\r\\nuse_nvram true");
+
+        var config = _generator.Generate(profile);
+
+        Assert.Contains("# Profile: Gaminguse_nvram true", config);
+        Assert.DoesNotContain("# Profile: Gaming\\r", config);
+        Assert.DoesNotContain("\\nuse_nvram true", config);
+    }
+
+    [Fact]
     public void InvalidProfile_IsRejectedBeforeGeneration()
     {
         var profile = BootProfile.CreateDefault() with { DefaultSelection = "Windows\nuse_nvram true" };
