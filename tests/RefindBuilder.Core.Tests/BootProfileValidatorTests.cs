@@ -9,12 +9,15 @@ public sealed class BootProfileValidatorTests
     private readonly BootProfileValidator _validator = new();
 
     [Fact]
-    public void DefaultProfile_IsValid()
+    public void DefaultProfile_IsValidAndDoesNotAutoBoot()
     {
-        var result = _validator.Validate(BootProfile.CreateDefault());
+        var profile = BootProfile.CreateDefault();
+
+        var result = _validator.Validate(profile);
 
         Assert.True(result.IsValid);
         Assert.Empty(result.Issues);
+        Assert.Equal(0, profile.TimeoutSeconds);
     }
 
     [Fact]
@@ -36,6 +39,34 @@ public sealed class BootProfileValidatorTests
         var result = _validator.Validate(profile);
 
         Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_NAME_REQUIRED");
-        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_THEME_REQUIRED");
+        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_THEME_INVALID");
+    }
+
+    [Fact]
+    public void DefaultSelectionCannotInjectAdditionalConfigurationLines()
+    {
+        var profile = BootProfile.CreateDefault() with
+        {
+            DefaultSelection = "Windows\nuse_nvram true"
+        };
+
+        var result = _validator.Validate(profile);
+
+        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_DEFAULT_SELECTION_INVALID");
+    }
+
+    [Fact]
+    public void AtLeastOneScanLocationIsRequired()
+    {
+        var profile = BootProfile.CreateDefault() with
+        {
+            ScanInternal = false,
+            ScanExternal = false,
+            ScanOptical = false
+        };
+
+        var result = _validator.Validate(profile);
+
+        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_SCAN_MODE_EMPTY");
     }
 }
