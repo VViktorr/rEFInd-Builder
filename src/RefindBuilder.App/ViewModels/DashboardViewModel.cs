@@ -34,6 +34,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _gpuSummary = "Brak danych";
     private string _displaySummary = "Brak danych";
     private string _controllerSummary = "Brak danych";
+    private string _selectedControllerChoice = string.Empty;
+    private string _controllerAssessment = "Wybierz kontroler ręcznie lub uruchom skanowanie.";
     private string _usbSummary = "Brak danych";
     private string _lastScanSummary = "Skanowanie nie było jeszcze uruchomione";
     private string _compatibilitySummary = "Wymagane skanowanie";
@@ -120,6 +122,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public AsyncRelayCommand BuildPackageCommand { get; }
 
     public ObservableCollection<CompatibilityIssueItem> Issues { get; } = [];
+    public ObservableCollection<string> ControllerChoices { get; } = ["Xbox Controller", "8BitDo Controller", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler"];
     public ObservableCollection<BootProfile> Profiles { get; } = [];
     public IReadOnlyList<string> ThemeOptions { get; } = ["default", "snowy"];
 
@@ -177,6 +180,20 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public string GpuSummary { get => _gpuSummary; private set => SetProperty(ref _gpuSummary, value); }
     public string DisplaySummary { get => _displaySummary; private set => SetProperty(ref _displaySummary, value); }
     public string ControllerSummary { get => _controllerSummary; private set => SetProperty(ref _controllerSummary, value); }
+    public string ControllerAssessment { get => _controllerAssessment; private set => SetProperty(ref _controllerAssessment, value); }
+    public string SelectedControllerChoice
+    {
+        get => _selectedControllerChoice;
+        set
+        {
+            if (SetProperty(ref _selectedControllerChoice, value))
+            {
+                ControllerAssessment = string.IsNullOrWhiteSpace(value)
+                    ? "Nie wybrano kontrolera."
+                    : $"Wybrano ręcznie: {value}. To deklaracja konfiguracji, nie test ani potwierdzenie obsługi w UEFI.";
+            }
+        }
+    }
     public string UsbSummary { get => _usbSummary; private set => SetProperty(ref _usbSummary, value); }
     public string LastScanSummary { get => _lastScanSummary; private set => SetProperty(ref _lastScanSummary, value); }
     public string CompatibilitySummary { get => _compatibilitySummary; private set => SetProperty(ref _compatibilitySummary, value); }
@@ -283,6 +300,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DisplaySummary = snapshot.Displays.Count == 0
                 ? "Nie wykryto monitora"
                 : string.Join(Environment.NewLine, snapshot.Displays.Select(item => item.Name));
+
+            ControllerChoices.Clear();
+            foreach (var choice in new[] { "Xbox Controller", "8BitDo Controller", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler" })
+                ControllerChoices.Add(choice);
+            foreach (var controller in snapshot.Controllers.Select(item => item.Name).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (!ControllerChoices.Contains(controller, StringComparer.OrdinalIgnoreCase)) ControllerChoices.Add(controller);
+            if (string.IsNullOrWhiteSpace(SelectedControllerChoice) && snapshot.Controllers.Count > 0)
+                SelectedControllerChoice = snapshot.Controllers[0].Name;
 
             ControllerSummary = snapshot.Controllers.Count == 0
                 ? "Nie wykryto znanego kontrolera"
