@@ -587,6 +587,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         ScanInternal = profile.ScanInternal;
         ScanExternal = profile.ScanExternal;
         ScanOptical = profile.ScanOptical;
+        SelectedControllerChoice = profile.SelectedControllerName;
     }
 
     private bool TryBuildProfile(out BootProfile profile, out string error)
@@ -611,7 +612,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             DefaultSelection.Trim(),
             ScanInternal,
             ScanExternal,
-            ScanOptical);
+            ScanOptical,
+            SelectedControllerChoice.Trim());
 
         var validation = _profileValidator.Validate(profile);
         if (!validation.IsValid)
