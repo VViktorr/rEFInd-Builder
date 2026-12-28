@@ -824,8 +824,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 SelectedPatriotBootDisplay = PatriotBootDisplayMode.MonitorDisplayPort;
                 PatriotAutoSwitchDisplay = true;
             }
-            if (displayCorrelation.CanRecommendAutoSwitch)
-                PatriotTelevisionUhd = displayCorrelation.HasUhdMode;
+            if (displayCorrelation.TelevisionUhdRecommendation is bool televisionUhd)
+                PatriotTelevisionUhd = televisionUhd;
 
             var displayLines = new List<string>
             {
