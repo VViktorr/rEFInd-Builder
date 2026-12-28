@@ -11,7 +11,7 @@ Implemented in this branch:
 - Read-only Windows hardware discovery for CPU, graphics adapters, displays, recognizable game controllers and USB VID/PID identifiers.
 - Firmware boot-mode and Secure Boot state lookup through Windows registry values.
 - Preliminary compatibility assessment with blockers, warnings and informational findings.
-- Local JSON boot-profile management: new, load, edit, save, duplicate, delete with confirmation, import and export.
+- Local JSON boot-profile management: new, load, edit, save, duplicate, delete with confirmation, import and export. Profiles preserve the user's selected controller name; older JSON profiles remain compatible.
 - Imported profiles are validated and receive new local IDs to prevent accidental replacement of existing profiles.
 - Validated rEFInd configuration preview and export to a standalone refind.conf file.
 - Pinned official rEFInd upstream source as a Git submodule, with an explicit commit lock and CI verification.
@@ -22,8 +22,8 @@ Implemented in this branch:
 
 Not implemented yet:
 - English/localization and light theme.
-- Manual hardware selection and broader device-class inventory.
-- Controller database and experimentally verified UEFI input compatibility matrix (the core now includes VID/PID matching with explicit evidence levels; Windows detection or USB identity alone never marks UEFI support as confirmed).
+- Manual GPU/display selection and broader device-class inventory; the dashboard currently supports manual controller selection and detected-controller choices.
+- Curated controller database and experimentally verified UEFI input compatibility matrix (the core includes VID/PID matching with explicit evidence levels; Windows detection, USB identity or manual selection alone never marks UEFI support as confirmed).
 - Secure Boot signing and trust-chain verification.
 - USB writing, ESP installation, backup/restore or firmware-variable management.
 
@@ -51,7 +51,7 @@ The rEFInd EFI and filesystem drivers are built separately on Ubuntu using GNU-E
 
 ## Profile data
 
-Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export writes the selected saved profile. Save editor changes before exporting.
+Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export writes the selected saved profile. Profiles may store a manually selected controller name (not a compatibility claim); older files without this field load with an empty selection. Save editor changes before exporting.
 
 ## Package output
 
