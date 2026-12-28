@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using RefindBuilder.App.Services;
 using RefindBuilder.App.ViewModels;
@@ -19,13 +20,22 @@ public partial class App : Application
         var configGenerator = new RefindConfigGenerator(profileValidator);
         ITextFileExportDialog fileExportDialog = new WpfTextFileExportDialog();
 
+        var refindAssetsDirectory = Path.Combine(AppContext.BaseDirectory, "refind-assets");
+        var upstreamCommit = RefindAssetMetadata.ReadUpstreamCommit(refindAssetsDirectory);
+        IEfiPackageBuilder efiPackageBuilder = new EfiPackageBuilder(configGenerator);
+        IEfiPackageDialogService efiPackageDialogService = new WpfEfiPackageDialogService();
+
         var viewModel = new DashboardViewModel(
             hardwareProbe,
             preflightValidator,
             profileRepository,
             profileValidator,
             configGenerator,
-            fileExportDialog);
+            fileExportDialog,
+            efiPackageBuilder,
+            efiPackageDialogService,
+            refindAssetsDirectory,
+            upstreamCommit);
 
         var window = new MainWindow
         {
