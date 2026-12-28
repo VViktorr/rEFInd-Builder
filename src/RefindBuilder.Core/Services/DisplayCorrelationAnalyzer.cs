@@ -6,6 +6,9 @@ namespace RefindBuilder.Core.Services;
 public sealed record DisplayCorrelationItem(
     string UefiIdentity,
     string WindowsMatch,
+    string? WindowsConnectionType,
+    int? EdidWidth,
+    int? EdidHeight,
     string Evidence);
 
 public sealed record DisplayCorrelationResult(
@@ -17,6 +20,7 @@ public sealed record DisplayCorrelationResult(
     bool HasDisplayPort,
     bool HasHdmi,
     bool HasUhdMode,
+    bool? TelevisionUhdRecommendation,
     bool CanRecommendAutoSwitch,
     int MatchedWindowsDisplayCount,
     IReadOnlyList<DisplayCorrelationItem> Matches,
@@ -46,8 +50,25 @@ public sealed class DisplayCorrelationAnalyzer
         var mirrorFailed = observations.Any(item =>
             item.Event.StartsWith("GOP mirror failed", StringComparison.OrdinalIgnoreCase));
 
-        var matches = edidEvents.Select(edid =>
+        var matches = new List<DisplayCorrelationItem>();
+        for (var index = 0; index < observations.Count; index++)
         {
+            var edid = observations[index];
+            if (!edid.Event.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var nextEdidIndex = observations
+                .Select((item, itemIndex) => (item, itemIndex))
+                .Where(pair => pair.itemIndex > index &&
+                    pair.item.Event.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase))
+                .Select(pair => pair.itemIndex)
+                .DefaultIfEmpty(observations.Count)
+                .First();
+            var detailedTiming = observations
+                .Skip(index + 1)
+                .Take(nextEdidIndex - index - 1)
+                .FirstOrDefault(item => item.Event.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase));
+
             var manufacturer = DecodeManufacturer(edid.Value1);
             var productCode = edid.Value2.ToString("X4", CultureInfo.InvariantCulture);
             var identity = $"{manufacturer}:{productCode}";
@@ -56,15 +77,18 @@ public sealed class DisplayCorrelationAnalyzer
                 TryParseProductCode(display.ProductCode, out var windowsProduct) &&
                 windowsProduct == edid.Value2);
 
-            return new DisplayCorrelationItem(
+            matches.Add(new DisplayCorrelationItem(
                 identity,
                 match is null
                     ? "Brak dokładnego odpowiednika w Windows"
                     : $"{match.Name} ({match.ConnectionType ?? "połączenie nieznane"})",
+                match?.ConnectionType,
+                detailedTiming is null ? null : detailedTiming.Value1,
+                detailedTiming is null ? null : detailedTiming.Value2,
                 match is null
                     ? "EDID z UEFI może pochodzić z TV, amplitunera, przejściówki, KVM lub urządzenia niedostępnego w bieżącej sesji Windows."
-                    : $"Dopasowano po identyfikatorze producenta i produktu; Windows DeviceId: {match.DeviceId ?? "brak"}.");
-        }).ToArray();
+                    : $"Dopasowano po identyfikatorze producenta i produktu; Windows DeviceId: {match.DeviceId ?? "brak"}."));
+        }
 
         var hasDisplayPort = windowsDisplays.Any(item =>
             string.Equals(item.ConnectionType, "DisplayPort", StringComparison.OrdinalIgnoreCase));
@@ -78,7 +102,14 @@ public sealed class DisplayCorrelationAnalyzer
                 item.Value1 >= 3840 && item.Value2 >= 2160);
         var matchedCount = matches.Count(item =>
             !item.WindowsMatch.StartsWith("Brak dokładnego", StringComparison.OrdinalIgnoreCase));
-        var canRecommendAutoSwitch = matchedCount >= 2 && hasDisplayPort && hasHdmi;
+        var matchedDisplayPort = matches.Count(item => string.Equals(item.WindowsConnectionType, "DisplayPort", StringComparison.OrdinalIgnoreCase));
+        var matchedHdmi = matches.Where(item => string.Equals(item.WindowsConnectionType, "HDMI", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var canRecommendAutoSwitch = matchedDisplayPort > 0 && matchedHdmi.Length > 0;
+        bool? televisionUhdRecommendation = matchedHdmi.Any(item => item.EdidWidth >= 3840 && item.EdidHeight >= 2160)
+            ? true
+            : matchedHdmi.Any(item => item.EdidWidth.HasValue && item.EdidHeight.HasValue)
+                ? false
+                : null;
 
         var recommendations = new List<string>();
         if (windowsDisplays.Count > 1 && edidEvents.Length == 0)
@@ -116,6 +147,7 @@ public sealed class DisplayCorrelationAnalyzer
             hasDisplayPort,
             hasHdmi,
             hasUhdMode,
+            televisionUhdRecommendation,
             canRecommendAutoSwitch,
             matchedCount,
             matches,
