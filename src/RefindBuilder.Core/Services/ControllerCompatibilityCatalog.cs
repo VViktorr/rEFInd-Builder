@@ -15,8 +15,19 @@ public sealed class ControllerCompatibilityCatalog
         ArgumentNullException.ThrowIfNull(entries);
         _entries = entries.ToArray();
 
-        if (_entries.Any(entry => string.IsNullOrWhiteSpace(entry.Name)))
-            throw new ArgumentException("Every catalog entry must have a name.", nameof(entries));
+        foreach (var entry in _entries)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Name))
+                throw new ArgumentException("Every catalog entry must have a name.", nameof(entries));
+
+            if (!Enum.IsDefined(entry.Status))
+                throw new ArgumentException("Every catalog entry must use a defined compatibility status.", nameof(entries));
+
+            if (!Enum.IsDefined(entry.Evidence) || entry.Evidence == ControllerEvidenceLevel.ManualSelection)
+                throw new ArgumentException(
+                    "Catalog entries must use a defined evidence level; manual selection is not catalog evidence.",
+                    nameof(entries));
+        }
     }
 
     public ControllerCompatibilityMatch Match(string? vendorId, string? productId)
@@ -36,9 +47,16 @@ public sealed class ControllerCompatibilityCatalog
         if (matches.Select(entry => entry.Status).Distinct().Count() > 1)
             return Unknown("Katalog zawiera sprzeczne wpisy dla tego VID/PID; wymagana jest weryfikacja.");
 
-        var strongest = matches.OrderByDescending(entry => entry.Evidence).First();
+        // Evidence strength is deliberately explicit. Enum declaration order must
+        // never decide which source wins, and manual selection is not catalog data.
+        var strongest = matches
+            .OrderByDescending(entry => EvidencePriority(entry.Evidence))
+            .First();
+
         var hardwareTested = strongest.Evidence == ControllerEvidenceLevel.HardwareTest;
-        var status = hardwareTested && strongest.Evidence is ControllerEvidenceLevel.HardwareTest ? strongest.Status : ControllerCompatibilityStatus.Unknown;
+        var status = hardwareTested
+            ? strongest.Status
+            : ControllerCompatibilityStatus.Unknown;
         var explanation = hardwareTested
             ? strongest.EvidenceNote
             : $"Rozpoznano {strongest.Name}, ale dowód ({strongest.Evidence}) nie potwierdza działania w UEFI. {strongest.EvidenceNote}";
@@ -57,6 +75,17 @@ public sealed class ControllerCompatibilityCatalog
             controllerName.Trim(),
             $"Kontroler „{controllerName.Trim()}” wskazano ręcznie. Wybór nie jest dowodem działania w środowisku UEFI.");
     }
+
+    private static int EvidencePriority(ControllerEvidenceLevel evidence) => evidence switch
+    {
+        ControllerEvidenceLevel.Unknown => 0,
+        ControllerEvidenceLevel.WindowsDetection => 10,
+        ControllerEvidenceLevel.UsbIdentity => 20,
+        ControllerEvidenceLevel.VendorDocumentation => 30,
+        ControllerEvidenceLevel.CommunityReport => 40,
+        ControllerEvidenceLevel.HardwareTest => 50,
+        _ => -1
+    };
 
     private static ControllerCompatibilityMatch Unknown(string explanation) =>
         new(ControllerCompatibilityStatus.Unknown, ControllerEvidenceLevel.Unknown, null, explanation);
