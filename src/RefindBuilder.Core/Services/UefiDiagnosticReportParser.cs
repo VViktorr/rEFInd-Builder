@@ -1,0 +1,212 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace RefindBuilder.Core.Services;
+
+public sealed record UefiDiagnosticFinding(string Severity, string Title, string Detail, string Recommendation);
+
+public sealed record UefiDiagnosticReport(
+    string SourceFile,
+    string FirmwareLog,
+    string GraphicsLog,
+    int TraceEvents,
+    int? InitializationStatus,
+    int? InitializationUsbStatus,
+    int? ReadCount,
+    int? ValidPacketCount,
+    int? TimeoutCount,
+    int? ErrorCount,
+    int? UnknownPacketCount,
+    int? DroppedPacketCount,
+    bool? AsyncStarted,
+    string? ActiveMode,
+    IReadOnlyList<UefiDiagnosticFinding> Findings,
+    IReadOnlyList<string> Evidence)
+{
+    public bool HasControllerEvidence => TraceEvents > 0;
+    public string Summary => Findings.Count == 0
+        ? "Logi odczytane. Brak automatycznie wykrytych anomalii; sprawdź ręcznie próbę wejścia."
+        : $"{Findings.Count} obserwacji diagnostycznych; {Findings.Count(f => f.Severity == "BŁĄD")} błędów i {Findings.Count(f => f.Severity == "OSTRZEŻENIE")} ostrzeżeń.";
+}
+
+/// <summary>
+/// Reads Patriot 6.3 diagnostic archives without extracting files to disk.
+/// It interprets recorded firmware observations; it never installs or changes drivers.
+/// </summary>
+public sealed class UefiDiagnosticReportParser
+{
+    private static readonly Regex TracePattern = new(
+        @"^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+#\d+\s+(?<event>.+?)\s+(?<a>[0-9a-fA-F]+)\s+(?<b>[0-9a-fA-F]+)\s+(?<c>[0-9a-fA-F]+)\s*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    public UefiDiagnosticReport ParseArchive(string archivePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
+        using var archive = ZipFile.OpenRead(archivePath);
+        var entries = archive.Entries
+            .Where(entry => !string.IsNullOrEmpty(entry.Name))
+            .ToArray();
+
+        var firmware = ReadEntry(entries, "patriot63.log");
+        var graphics = ReadEntry(entries, "gop63.log");
+        if (firmware is null && graphics is null)
+            throw new InvalidDataException("Archiwum nie zawiera patriot63.log ani gop63.log z diagnostyką Patriot 6.3.");
+
+        return ParseText(Path.GetFileName(archivePath), firmware ?? string.Empty, graphics ?? string.Empty);
+    }
+
+    public UefiDiagnosticReport ParseText(string sourceFile, string firmwareLog, string graphicsLog = "")
+    {
+        ArgumentNullException.ThrowIfNull(firmwareLog);
+        ArgumentNullException.ThrowIfNull(graphicsLog);
+
+        var events = firmwareLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => (Line: line, Match: TracePattern.Match(line)))
+            .Where(item => item.Match.Success)
+            .Select(item => new TraceEvent(
+                item.Match.Groups["event"].Value.Trim(),
+                ParseHex(item.Match.Groups["a"].Value),
+                ParseHex(item.Match.Groups["b"].Value),
+                ParseHex(item.Match.Groups["c"].Value),
+                item.Line))
+            .ToArray();
+
+        var findings = new List<UefiDiagnosticFinding>();
+        var evidence = new List<string>();
+        var init = events.LastOrDefault(item => item.Name.StartsWith("xpad ", StringComparison.OrdinalIgnoreCase));
+        var mode = events.LastOrDefault(item => item.Name == "mode/reads/valid");
+        var counters = events.LastOrDefault(item => item.Name == "timeouts/errors/changes");
+        var losses = events.LastOrDefault(item => item.Name == "unknown/idle/dropped");
+        var asyncStart = events.LastOrDefault(item => item.Name.StartsWith("async start", StringComparison.OrdinalIgnoreCase));
+        var autoNoInput = events.Any(item => item.Name.Contains("AUTO finished no key", StringComparison.OrdinalIgnoreCase));
+        var validPacket = events.Any(item => item.Name.StartsWith("XInput length/endpoint/mode", StringComparison.OrdinalIgnoreCase));
+        var malformed = events.Any(item => item.Name.StartsWith("unknown length/first4", StringComparison.OrdinalIgnoreCase));
+        var readError = events.Any(item => item.Name.StartsWith("read error", StringComparison.OrdinalIgnoreCase));
+        var disconnect = events.Any(item => item.Name.Equals("disconnect", StringComparison.OrdinalIgnoreCase));
+
+        if (init is not null)
+        {
+            evidence.Add(init.Raw);
+            if (init.Name.StartsWith("xpad FAIL", StringComparison.OrdinalIgnoreCase) || init.A != 0 || init.B != 0)
+                findings.Add(new("BŁĄD", "Inicjalizacja odbiornika XInput nie powiodła się",
+                    $"EFI status=0x{init.A:X}, USB result=0x{init.B:X}, żądany rozmiar={init.C} B.",
+                    "Sprawdź, czy odbiornik jest w trybie XInput i czy firmware udostępnia wymagany interfejs USB. Nie dobieraj sterownika po samym VID/PID."));
+        }
+        else if (events.Length > 0)
+        {
+            findings.Add(new("OSTRZEŻENIE", "Brak śladu inicjalizacji xpad",
+                "Log zawiera zdarzenia, ale nie zawiera wpisu inicjalizacji kontrolera.",
+                "Powtórz test pada z odbiornikiem podłączonym bezpośrednio do portu USB komputera."));
+        }
+
+        if (asyncStart is not null)
+        {
+            evidence.Add(asyncStart.Raw);
+            var success = asyncStart.A == 0;
+            if (!success)
+                findings.Add(new("OSTRZEŻENIE", "Tryb odczytu asynchronicznego niedostępny",
+                    $"Start async zwrócił EFI status=0x{asyncStart.A:X}; endpoint=0x{asyncStart.B:X}, interwał={asyncStart.C} ms.",
+                    "Przetestuj tryby synchroniczne F1–F4. Nie wymuszaj async, jeśli kontroler lub firmware go nie obsługuje."));
+        }
+
+        if (mode is not null)
+        {
+            evidence.Add(mode.Raw);
+            if (mode.C > 0)
+                findings.Add(new("INFO", "Odebrano poprawne pakiety XInput",
+                    $"Tryb={mode.A}, odczyty={mode.B}, poprawne pakiety={mode.C}.",
+                    "To pozytywny dowód komunikacji w tej konkretnej sesji UEFI."));
+            else if (mode.B > 0)
+                findings.Add(new("BŁĄD", "Brak poprawnych pakietów XInput",
+                    $"Wykonano {mode.B} odczytów, ale nie rozpoznano poprawnego pakietu.",
+                    "Sprawdź interfejs USB, endpoint interrupt-IN i format raportu. Porównaj tryby odczytu, zamiast instalować losowy sterownik DXE."));
+        }
+
+        if (counters is not null)
+        {
+            evidence.Add(counters.Raw);
+            if (counters.B > 0)
+                findings.Add(new("OSTRZEŻENIE", "Błędy odczytu USB",
+                    $"Timeouty={counters.A}, błędy={counters.B}, zmiany wejścia={counters.C}.",
+                    "Jeżeli błędy powtarzają się, spróbuj innego portu USB i porównaj tryby synchroniczne oraz asynchroniczne."));
+        }
+
+        if (losses is not null)
+        {
+            evidence.Add(losses.Raw);
+            if (losses.C > 0)
+                findings.Add(new("OSTRZEŻENIE", "Utracone próbki wejścia",
+                    $"Nieznane pakiety={losses.A}, puste odczyty={losses.B}, utracone próbki kolejki={losses.C}.",
+                    "Sprawdź stabilność asynchronicznego odczytu i obciążenie firmware. Jeśli utraty występują tylko w async, użyj trybu synchronicznego."));
+        }
+
+        if (malformed)
+            findings.Add(new("BŁĄD", "Nieprawidłowy format raportu kontrolera",
+                "Firmware odebrał dane, ale długość lub nagłówek raportu nie odpowiada oczekiwanemu formatowi XInput.",
+                "Nie przypisuj urządzeniu sterownika XInput na podstawie samego VID/PID. Potrzebny jest właściwy parser raportu lub profil protokołu."));
+        if (readError)
+            findings.Add(new("BŁĄD", "Błąd odczytu endpointu USB",
+                "W logu wystąpiło zdarzenie read error.",
+                "Zachowaj log i sprawdź kod EFI oraz wynik USB; porównaj zachowanie na innym porcie i w trybach F1–F6."));
+        if (disconnect)
+            findings.Add(new("OSTRZEŻENIE", "Odbiornik rozłączył się podczas testu",
+                "rEFInd wykrył utratę uchwytu lub zmianę interfejsu USB.",
+                "Sprawdź połączenie, hub i zasilanie portu. Powtórz próbę po ponownym podłączeniu odbiornika."));
+        if (autoNoInput)
+            findings.Add(new("OSTRZEŻENIE", "Automatyczny test nie wykrył naciśnięcia",
+                "Sekwencja AUTO zakończyła sześć trybów bez rozpoznanego przycisku.",
+                "Wykonaj ręczny test pada: naciśnij A, krzyżak i porusz lewym analogiem. Pozostaw klawiaturę jako drogę powrotu."));
+        if (validPacket)
+            findings.Add(new("INFO", "Rozpoznano format raportu XInput",
+                "Log potwierdza odebranie pakietu o oczekiwanym rozmiarze i endpointzie.",
+                "Sprawdź jeszcze mapowanie przycisków i osi w ekranie testu pada. Sam poprawny pakiet nie potwierdza wszystkich funkcji."));
+        if (graphicsLog.Contains("SUMMARY", StringComparison.OrdinalIgnoreCase))
+        {
+            var summary = graphicsLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(line => line.Contains("SUMMARY", StringComparison.OrdinalIgnoreCase));
+            if (summary is not null) evidence.Add(summary.Trim());
+        }
+
+        if (events.Length == 0 && !string.IsNullOrWhiteSpace(graphicsLog))
+            findings.Add(new("INFO", "Dostępny jest raport grafiki UEFI",
+                "Archiwum zawiera raport GOP/EDID/ACPI, ale nie zawiera zdarzeń testu kontrolera.",
+                "Uruchom w rEFInd Patriot 6.3 test pada i eksportuj log ponownie, aby diagnozować kontroler."));
+
+        return new UefiDiagnosticReport(
+            sourceFile,
+            firmwareLog,
+            graphicsLog,
+            events.Length,
+            init?.A,
+            init?.B,
+            mode is null ? null : checked((int)mode.B),
+            mode is null ? null : checked((int)mode.C),
+            counters is null ? null : checked((int)counters.A),
+            counters is null ? null : checked((int)counters.B),
+            losses is null ? null : checked((int)losses.A),
+            losses is null ? null : checked((int)losses.C),
+            asyncStart is null ? null : asyncStart.A == 0,
+            mode is null ? null : $"F{mode.A}",
+            findings,
+            evidence);
+    }
+
+    private static string? ReadEntry(IEnumerable<ZipArchiveEntry> entries, string fileName)
+    {
+        var entry = entries.FirstOrDefault(item =>
+            string.Equals(item.Name, fileName, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return null;
+        if (entry.Length > 2 * 1024 * 1024)
+            throw new InvalidDataException($"Plik {fileName} przekracza limit 2 MiB.");
+        using var stream = entry.Open();
+        using var reader = new StreamReader(stream, Encoding.UTF8, true);
+        return reader.ReadToEnd();
+    }
+
+    private static ulong ParseHex(string value) =>
+        ulong.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
+
+    private sealed record TraceEvent(string Name, ulong A, ulong B, ulong C, string Raw);
+}
