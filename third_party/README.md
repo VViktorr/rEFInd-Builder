@@ -62,8 +62,9 @@ from Patriot 6.3 `src/refind-0.14.2/refind/panel54.h`:
 
 Windows WMI monitor EDID/connector inventory is correlated with Patriot's
 UEFI GOP and EDID observations. Automatic DP/HDMI switching is suggested only
-when both display identities match across the two environments; TV UHD is
-selected only when the matched HDMI EDID reports a 3840×2160 detailed timing.
+only when the exact Patriot 6.3 pair matches across both environments:
+`GSM:7715` on DisplayPort and `GSM:C0A0` on HDMI. TV UHD is selected only
+when the matched HDMI EDID reports a 3840×2160 detailed timing.
 Multiple GOP handles alone never enable clone mode.
 
 The generated file is packaged beside the EFI image. It is not consumed by
