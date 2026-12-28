@@ -37,5 +37,26 @@ jobs:
       - name: Build
         run: dotnet build .\RefindBuilder.sln --configuration Release --no-restore
 
+      - name: Verify packaged upstream assets are copied
+        shell: pwsh
+        run: |
+          $assetRoot = ".\src\RefindBuilder.App\bin\Release\net10.0-windows\refind-assets"
+          $required = @(
+            "refind.lock.json",
+            "COPYING.txt",
+            "LICENSE.txt",
+            "CREDITS.txt",
+            "README.txt",
+            "icons\boot_win.png",
+            "themes\snowy\refind-snowy.conf",
+            "themes\snowy\snowy\banner-snowy.png"
+          )
+          foreach ($relativePath in $required) {
+            $fullPath = Join-Path $assetRoot $relativePath
+            if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+              throw "Missing rEFInd package asset in app output: $relativePath"
+            }
+          }
+
       - name: Test
         run: dotnet test .\RefindBuilder.sln --configuration Release --no-build
