@@ -791,7 +791,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         {
             var modified = File.GetLastWriteTime(archivePath).ToString("g", CultureInfo.CurrentCulture);
             var choice = MessageBox.Show(
-                $"Znaleziono najnowszy raport Patriot 6.3:\\n{Path.GetFileName(archivePath)}\\nZmodyfikowano: {modified}\\n\\nZaimportować i porównać z ostatnim skanem Windows?",
+                $"Znaleziono najnowszy raport Patriot 6.3:{Environment.NewLine}{Path.GetFileName(archivePath)}{Environment.NewLine}Zmodyfikowano: {modified}{Environment.NewLine}{Environment.NewLine}Zaimportować i porównać z ostatnim skanem Windows?",
                 "Automatyczne wykrywanie raportu UEFI",
                 MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Question);
