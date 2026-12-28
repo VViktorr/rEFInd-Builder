@@ -60,6 +60,7 @@ public sealed class DisplayCorrelationAnalyzerTests
             new DisplayInfo("LG Monitor", "DISPLAY\\ABC7715", true, "ABC", "7715", null, "DisplayPort", true));
         var uefi = Report(
             new UefiDisplayObservation("EDID vendor/product/bytes", 12516, 0xC0A0, 128),
+            new UefiDisplayObservation("EDID DTD width/height", 3840, 2160, 0),
             new UefiDisplayObservation("EDID vendor/product/bytes", 1091, 0x7715, 128),
             new UefiDisplayObservation("GOP index/mask FHD UW UHD/format", 0, 5, 0));
 
@@ -69,6 +70,7 @@ public sealed class DisplayCorrelationAnalyzerTests
         Assert.True(result.HasDisplayPort);
         Assert.True(result.HasHdmi);
         Assert.True(result.HasUhdMode);
+        Assert.True(result.TelevisionUhdRecommendation);
         Assert.Equal(2, result.MatchedWindowsDisplayCount);
     }
 
