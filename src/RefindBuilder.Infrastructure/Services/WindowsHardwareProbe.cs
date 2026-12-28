@@ -37,13 +37,7 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var displays = ReadWmi(
-            "SELECT Name, PNPDeviceID FROM Win32_DesktopMonitor",
-            item => new DisplayInfo(
-                ReadString(item, "Name") ?? "Nieznany monitor",
-                ReadString(item, "PNPDeviceID"),
-                !string.IsNullOrWhiteSpace(ReadString(item, "Name"))),
-            warnings);
+        var displays = ReadDisplays(warnings);
 
         var controllers = ReadWmi(
             "SELECT Name, PNPDeviceID FROM Win32_PnPEntity WHERE " +
@@ -126,6 +120,174 @@ public sealed class WindowsHardwareProbe : IHardwareProbe
 
         return results;
     }
+
+    private static IReadOnlyList<DisplayInfo> ReadDisplays(ICollection<string> warnings)
+    {
+        var monitorIds = ReadWmiInNamespace(
+            @"root\\wmi",
+            "SELECT InstanceName, Active, ManufacturerName, ProductCodeID, SerialNumberID, UserFriendlyName FROM WmiMonitorID",
+            item => new MonitorEdid(
+                ReadString(item, "InstanceName") ?? string.Empty,
+                ReadBool(item, "Active"),
+                ReadUInt16String(item, "ManufacturerName"),
+                ReadUInt16String(item, "ProductCodeID"),
+                ReadUInt16String(item, "SerialNumberID"),
+                ReadUInt16String(item, "UserFriendlyName")),
+            warnings);
+
+        var connections = ReadWmiInNamespace(
+            @"root\\wmi",
+            "SELECT InstanceName, VideoOutputTechnology FROM WmiMonitorConnectionParams",
+            item => new MonitorConnection(
+                ReadString(item, "InstanceName") ?? string.Empty,
+                ReadInt(item, "VideoOutputTechnology")),
+            warnings);
+
+        var pnpDisplays = ReadWmi(
+            "SELECT Name, PNPDeviceID FROM Win32_PnPEntity WHERE PNPDeviceID LIKE 'DISPLAY%'",
+            item => new PnpDisplay(
+                ReadString(item, "Name") ?? "Nieznany wyświetlacz",
+                ReadString(item, "PNPDeviceID") ?? string.Empty),
+            warnings);
+
+        var connectionMap = connections
+            .GroupBy(item => NormalizeMonitorInstance(item.InstanceName), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().VideoOutputTechnology, StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<DisplayInfo>();
+        foreach (var monitor in monitorIds)
+        {
+            var key = NormalizeMonitorInstance(monitor.InstanceName);
+            connectionMap.TryGetValue(key, out var outputTechnology);
+            var active = monitor.Active;
+            result.Add(new DisplayInfo(
+                string.IsNullOrWhiteSpace(monitor.FriendlyName) ? "Monitor EDID" : monitor.FriendlyName,
+                monitor.InstanceName,
+                active ?? true,
+                monitor.Manufacturer,
+                monitor.ProductCode,
+                monitor.SerialNumber,
+                DescribeVideoOutput(outputTechnology),
+                active));
+        }
+
+        foreach (var pnp in pnpDisplays)
+        {
+            if (result.Any(item => string.Equals(
+                NormalizeMonitorInstance(item.DeviceId ?? string.Empty),
+                NormalizeMonitorInstance(pnp.DeviceInstanceId),
+                StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            result.Add(new DisplayInfo(
+                pnp.Name,
+                pnp.DeviceInstanceId,
+                true,
+                ConnectionType: "Nieustalone",
+                IsActive: null));
+        }
+
+        return result
+            .OrderByDescending(item => item.IsActive == true)
+            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static IReadOnlyList<T> ReadWmiInNamespace<T>(
+        string nameSpace,
+        string query,
+        Func<ManagementBaseObject, T> map,
+        ICollection<string> warnings)
+    {
+        var results = new List<T>();
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(nameSpace, query);
+            using var collection = searcher.Get();
+            foreach (ManagementBaseObject item in collection)
+            {
+                using (item)
+                    results.Add(map(item));
+            }
+        }
+        catch (Exception exception) when (
+            exception is ManagementException or UnauthorizedAccessException or
+            System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            warnings.Add($"Odczyt monitorów z {nameSpace} nie powiódł się: {exception.Message}");
+        }
+
+        return results;
+    }
+
+    private static string? ReadUInt16String(ManagementBaseObject item, string propertyName)
+    {
+        try
+        {
+            if (item[propertyName] is not Array values)
+                return null;
+
+            var characters = values.Cast<object>()
+                .Select(value => Convert.ToUInt16(value))
+                .TakeWhile(value => value != 0)
+                .Select(value => (char)value)
+                .ToArray();
+            var text = new string(characters).Trim();
+            return string.IsNullOrWhiteSpace(text) ? null : text;
+        }
+        catch (Exception exception) when (
+            exception is ManagementException or InvalidCastException or FormatException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static bool? ReadBool(ManagementBaseObject item, string propertyName)
+    {
+        try
+        {
+            var value = item[propertyName];
+            return value is null ? null : Convert.ToBoolean(value);
+        }
+        catch (Exception exception) when (
+            exception is ManagementException or InvalidCastException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static string NormalizeMonitorInstance(string value)
+    {
+        var normalized = value.Trim().Replace('/', '\\\\').ToUpperInvariant();
+        return Regex.Replace(normalized, @"_[0-9]+$", string.Empty, RegexOptions.CultureInvariant);
+    }
+
+    private static string DescribeVideoOutput(int? technology) => technology switch
+    {
+        1 => "VGA",
+        2 => "S-Video",
+        3 => "Composite",
+        4 => "DVI",
+        5 => "HDMI",
+        6 => "LVDS",
+        8 => "UDI",
+        9 => "SDI",
+        10 => "DisplayPort",
+        11 => "eDP",
+        15 => "Miracast",
+        _ => "Nieustalone"
+    };
+
+    private sealed record MonitorEdid(
+        string InstanceName,
+        bool? Active,
+        string? Manufacturer,
+        string? ProductCode,
+        string? SerialNumber,
+        string? FriendlyName);
+
+    private sealed record MonitorConnection(string InstanceName, int? VideoOutputTechnology);
+    private sealed record PnpDisplay(string Name, string DeviceInstanceId);
 
     private static FirmwareInfo ReadFirmwareInfo(ICollection<string> warnings)
     {
