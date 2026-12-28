@@ -9,6 +9,8 @@ public sealed record UefiDiagnosticFinding(string Severity, string Title, string
 
 public sealed record UefiControllerModeResult(int Mode, int Reads, int ValidPackets, int Timeouts, int Errors, int UnknownPackets, int IdleReads, int DroppedSamples, bool Async, bool? AsyncStarted);
 
+public sealed record UefiDisplayObservation(string Event, int Index, int Value1, int Value2, int Value3);
+
 public sealed record UefiDiagnosticReport(
     string SourceFile,
     string FirmwareLog,
@@ -26,6 +28,7 @@ public sealed record UefiDiagnosticReport(
     string? ActiveMode,
     string? RecommendedControllerMode,
     IReadOnlyList<UefiControllerModeResult> ModeResults,
+    IReadOnlyList<UefiDisplayObservation> DisplayObservations,
     IReadOnlyList<UefiDiagnosticFinding> Findings,
     IReadOnlyList<string> Evidence)
 {
@@ -80,8 +83,26 @@ public sealed class UefiDiagnosticReportParser
         var findings = new List<UefiDiagnosticFinding>();
         var evidence = new List<string>();
         var modeResults = ParseModeResults(events);
-        var recommendedMode = modeResults
-            .Where(item => item.ValidPackets > 0)
+        var displayEvents = graphicsLog.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => (Line: line, Match: TracePattern.Match(line)))
+            .Where(item => item.Match.Success)
+            .Select(item => new TraceEvent(
+                item.Match.Groups["event"].Value.Trim(),
+                ParseHex(item.Match.Groups["a"].Value),
+                ParseHex(item.Match.Groups["b"].Value),
+                ParseHex(item.Match.Groups["c"].Value),
+                item.Line))
+            .ToArray();
+        var displayObservations = displayEvents
+            .Where(item => item.Name.StartsWith("GOP index/current/max", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("GOP width/height/stride", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("GOP handle/primary/separate", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("GOP profile/count/mirror", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase) ||
+                           item.Name.StartsWith("EDID DTD width/height", StringComparison.OrdinalIgnoreCase))
+            .Select(item => new UefiDisplayObservation(item.Name, ToInt(item.A), ToInt(item.B), ToInt(item.C), 0))
+            .ToArray();
+        var recommendedMode = modeResults            .Where(item => item.ValidPackets > 0)
             .OrderBy(item => item.Errors + item.DroppedSamples + item.UnknownPackets)
             .ThenByDescending(item => item.ValidPackets)
             .ThenBy(item => item.Async)
@@ -187,6 +208,15 @@ public sealed class UefiDiagnosticReportParser
                 .FirstOrDefault(line => line.Contains("SUMMARY", StringComparison.OrdinalIgnoreCase));
             if (summary is not null) evidence.Add(summary.Trim());
         }
+        var edidCount = displayObservations.Count(item => item.Event.StartsWith("EDID vendor/product/bytes", StringComparison.OrdinalIgnoreCase));
+        if (edidCount > 0)
+            findings.Add(new("INFO", "UEFI odczytał identyfikatory EDID",
+                $"Zebrano {edidCount} rekordów EDID z firmware.",
+                "Porównaj identyfikatory EDID z listą monitorów wykrytą w Windows. Różnice mogą wskazywać na amplituner, przejściówkę, KVM lub ograniczenie GOP."));
+        if (displayObservations.Any(item => item.Event.StartsWith("GOP handle/primary/separate", StringComparison.OrdinalIgnoreCase)))
+            findings.Add(new("INFO", "UEFI udostępnia wiele uchwytów GOP",
+                "Raport zawiera uchwyty GOP i informację, czy są odrębnymi buforami obrazu. Nie oznacza to automatycznie, że firmware potrafi klonować obraz.",
+                "Wykonaj osobne testy DP i HDMI oraz próbę klonowania. Zapisz odpowiedź, czy wzorzec był widoczny na każdym ekranie."));
 
         if (events.Length == 0 && !string.IsNullOrWhiteSpace(graphicsLog))
             findings.Add(new("INFO", "Dostępny jest raport grafiki UEFI",
@@ -214,6 +244,7 @@ public sealed class UefiDiagnosticReportParser
             mode is null ? null : $"F{mode.A}",
             recommendedMode,
             modeResults,
+            displayObservations,
             findings,
             evidence);
     }
