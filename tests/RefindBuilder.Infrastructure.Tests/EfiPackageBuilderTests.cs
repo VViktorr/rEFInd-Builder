@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text.Json;
 using RefindBuilder.Core.Models;
 using RefindBuilder.Core.Services;
 using RefindBuilder.Infrastructure.Services;
@@ -162,9 +163,12 @@ public sealed class EfiPackageBuilderTests
         File.WriteAllText(Path.Combine(assets, "LICENSE.txt"), "License notice.");
         File.WriteAllText(Path.Combine(assets, "CREDITS.txt"), "Credits.");
         File.WriteAllText(Path.Combine(assets, "README.txt"), "Upstream README.");
-        File.WriteAllText(
-            Path.Combine(assets, "refind.lock.json"),
-            "{\\"schemaVersion\\":1,\\"components\\":{\\"refind\\":{\\"commit\\":\\"" + UpstreamCommit + "\\"}}}");
+        var lockJson = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            components = new { refind = new { commit = UpstreamCommit } }
+        });
+        File.WriteAllText(Path.Combine(assets, "refind.lock.json"), lockJson);
         File.WriteAllText(Path.Combine(theme, "theme.conf"), "# theme config");
 
         return assets;
