@@ -70,3 +70,29 @@ public sealed class BootProfileValidatorTests
         Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_SCAN_MODE_EMPTY");
     }
 }
+
+    [Theory]
+    [InlineData("../outside")]
+    [InlineData("..\\\\outside")]
+    [InlineData("theme/name")]
+    [InlineData("theme\\\\name")]
+    [InlineData("theme name")]
+    public void ThemeIdCannotEscapeThemeDirectory(string themeId)
+    {
+        var profile = BootProfile.CreateDefault() with { ThemeId = themeId };
+
+        var result = _validator.Validate(profile);
+
+        Assert.Contains(result.Issues, issue => issue.Code == "PROFILE_THEME_INVALID");
+    }
+
+    [Fact]
+    public void ThemeIdAcceptsSafeAsciiIdentifiers()
+    {
+        var profile = BootProfile.CreateDefault() with { ThemeId = "theme_2026-01" };
+
+        var result = _validator.Validate(profile);
+
+        Assert.DoesNotContain(result.Issues, issue => issue.Code == "PROFILE_THEME_INVALID");
+    }
+}
