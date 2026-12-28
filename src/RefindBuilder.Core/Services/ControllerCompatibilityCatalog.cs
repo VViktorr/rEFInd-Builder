@@ -50,7 +50,7 @@ public sealed class ControllerCompatibilityCatalog
         // Evidence strength is deliberately explicit. Enum declaration order must
         // never decide which source wins, and manual selection is not catalog data.
         var strongest = matches
-            .OrderByDescending(entry => EvidencePriority(entry.Evidence))
+            .OrderByDescending(EvidencePriority)
             .First();
 
         var hardwareTested = strongest.HasCompleteHardwareTestEvidence;
@@ -78,16 +78,24 @@ public sealed class ControllerCompatibilityCatalog
             $"Kontroler „{controllerName.Trim()}” wskazano ręcznie. Wybór nie jest dowodem działania w środowisku UEFI.");
     }
 
-    private static int EvidencePriority(ControllerEvidenceLevel evidence) => evidence switch
+    private static int EvidencePriority(ControllerCatalogEntry entry)
     {
-        ControllerEvidenceLevel.Unknown => 0,
-        ControllerEvidenceLevel.WindowsDetection => 10,
-        ControllerEvidenceLevel.UsbIdentity => 20,
-        ControllerEvidenceLevel.VendorDocumentation => 30,
-        ControllerEvidenceLevel.CommunityReport => 40,
-        ControllerEvidenceLevel.HardwareTest => 50,
-        _ => -1
-    };
+        // A HardwareTest label without its traceable test context is not
+        // stronger than a real community/vendor source and must not mask it.
+        if (entry.Evidence == ControllerEvidenceLevel.HardwareTest && !entry.HasCompleteHardwareTestEvidence)
+            return 0;
+
+        return entry.Evidence switch
+        {
+            ControllerEvidenceLevel.Unknown => 0,
+            ControllerEvidenceLevel.WindowsDetection => 10,
+            ControllerEvidenceLevel.UsbIdentity => 20,
+            ControllerEvidenceLevel.VendorDocumentation => 30,
+            ControllerEvidenceLevel.CommunityReport => 40,
+            ControllerEvidenceLevel.HardwareTest => 50,
+            _ => -1
+        };
+    }
 
     private static ControllerCompatibilityMatch Unknown(string explanation) =>
         new(ControllerCompatibilityStatus.Unknown, ControllerEvidenceLevel.Unknown, null, explanation);
