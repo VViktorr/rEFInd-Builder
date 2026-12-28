@@ -18,6 +18,7 @@ Implemented in this branch:
 - Linux CI builds an unsigned x64 rEFInd EFI binary plus x64 filesystem drivers using GNU-EFI, verifies PE architecture/subsystems and SBAT, and publishes build-info.txt plus SHA256SUMS.txt.
 - Offline ZIP package staging: validates the selected CI artifact's metadata and SHA-256, then stages EFI/refind, generated configuration, icons, fonts, banners, x64 filesystem drivers, legal notices, an optional selected theme, writable vars/ and a package manifest.
 - Commit-pinned Patriot 6.3 reference for the 8BitDo Ultimate 2 XInput receiver. The dashboard recognizes the documented USB identities 2DC8:6013 (idle/docked) and 2DC8:310B (active XInput), while correctly leaving UEFI compatibility unconfirmed.
+- UEFI diagnostic workflow: import the Patriot 6.3 `Patriot-log-*.zip` export into the Diagnostics view. The app parses `patriot63.log` and `gop63.log`, surfaces USB/XInput initialization, packet, timeout, async, loss and disconnect findings, and recommends the next test without installing drivers.
 - Separate Linux CI job runs Patriot 6.3 protocol tests and builds its reference EFI as a separate artifact; it is not silently substituted for the generic upstream rEFInd build.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
 - Controller evidence selection now uses an explicit priority; manual selection is rejected as catalog evidence and cannot override hardware-test records.
