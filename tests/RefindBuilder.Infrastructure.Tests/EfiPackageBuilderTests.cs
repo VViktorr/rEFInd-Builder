@@ -47,7 +47,8 @@ public sealed class EfiPackageBuilderTests
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind_x64.efi");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind.conf");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/icons/boot_win.png");
-            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/themes/snowy/theme.conf");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/refind-snowy.conf");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/snowy/banner-snowy.png");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/EFI/refind/vars/README.txt");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/package-manifest.json");
             Assert.Contains(archive.Entries, entry => entry.FullName == "rEFInd-Builder-Package/SHA256SUMS.txt");
@@ -61,7 +62,7 @@ public sealed class EfiPackageBuilderTests
             Assert.Contains("timeout 0", config);
             Assert.Contains("use_nvram false", config);
             Assert.Contains("scanfor internal,external,optical,manual", config);
-            Assert.Contains("include themes/snowy/theme.conf", config);
+            Assert.Contains("include refind-snowy.conf", config);
         }
         finally
         {
@@ -154,8 +155,9 @@ public sealed class EfiPackageBuilderTests
         var assets = Path.Combine(root, "refind-assets");
         var icons = Path.Combine(assets, "icons");
         var theme = Path.Combine(assets, "themes", "snowy");
+        var themeAssets = Path.Combine(theme, "snowy");
         Directory.CreateDirectory(icons);
-        Directory.CreateDirectory(theme);
+        Directory.CreateDirectory(themeAssets);
 
         File.WriteAllBytes(Path.Combine(icons, "boot_win.png"), [1, 2, 3, 4]);
         File.WriteAllText(Path.Combine(icons, "README"), "Icon attribution.");
@@ -169,7 +171,8 @@ public sealed class EfiPackageBuilderTests
             components = new { refind = new { commit = UpstreamCommit } }
         });
         File.WriteAllText(Path.Combine(assets, "refind.lock.json"), lockJson);
-        File.WriteAllText(Path.Combine(theme, "theme.conf"), "# theme config");
+        File.WriteAllText(Path.Combine(theme, "refind-snowy.conf"), "icons_dir snowy\\nbanner snowy\\\\banner-snowy.png\\n");
+        File.WriteAllBytes(Path.Combine(themeAssets, "banner-snowy.png"), [5, 6, 7, 8]);
 
         return assets;
     }
