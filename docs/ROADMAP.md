@@ -9,7 +9,7 @@
 - [x] Core profile model and profile validation
 - [x] Windows CI build workflow
 - [ ] English localization and light theme
-- [ ] CPU and complete USB VID/PID inventory
+- [x] CPU identification and USB VID/PID extraction for enumerated USB PnP devices
 - [ ] Editable/manual hardware selection
 - [ ] Automated unit tests and verified clean build
 
