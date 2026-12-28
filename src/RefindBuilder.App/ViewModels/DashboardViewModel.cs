@@ -20,6 +20,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private readonly ITextFileExportDialog _fileExportDialog;
     private readonly IEfiPackageBuilder _efiPackageBuilder;
     private readonly IEfiPackageDialogService _efiPackageDialogService;
+    private readonly ControllerCompatibilityCatalog _controllerCatalog;
     private readonly string _refindAssetsDirectory;
     private readonly string _upstreamCommit;
 
@@ -78,6 +79,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         _fileExportDialog = fileExportDialog ?? throw new ArgumentNullException(nameof(fileExportDialog));
         _efiPackageBuilder = efiPackageBuilder ?? throw new ArgumentNullException(nameof(efiPackageBuilder));
         _efiPackageDialogService = efiPackageDialogService ?? throw new ArgumentNullException(nameof(efiPackageDialogService));
+        _controllerCatalog = Patriot63ControllerCatalog.Create();
         _refindAssetsDirectory = string.IsNullOrWhiteSpace(refindAssetsDirectory)
             ? throw new ArgumentException("A rEFInd asset directory is required.", nameof(refindAssetsDirectory))
             : refindAssetsDirectory;
@@ -326,8 +328,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                     var identity = item.VendorId is not null && item.ProductId is not null
                         ? $" VID:{item.VendorId} PID:{item.ProductId}"
                         : " VID/PID: brak danych";
-                    return $"{detected.Label}{identity}{Environment.NewLine}PnP: {item.DeviceId ?? "brak identyfikatora"}{Environment.NewLine}UEFI: niezweryfikowane";
+                    var match = _controllerCatalog.Match(item.VendorId, item.ProductId);
+                    return $"{detected.Label}{identity}{Environment.NewLine}PnP: {item.DeviceId ?? "brak identyfikatora"}{Environment.NewLine}UEFI: {match.Status} ({match.Evidence}){Environment.NewLine}{match.Explanation}";
                 }));
+            if (detectedControllerChoices.Length > 0)
+            {
+                var firstController = detectedControllerChoices[0].Item;
+                ControllerAssessment = _controllerCatalog.Match(firstController.VendorId, firstController.ProductId).Explanation;
+            }
 
             UsbSummary = snapshot.UsbDevices.Count == 0
                 ? "Nie wykryto urządzeń USB"
