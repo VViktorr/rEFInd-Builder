@@ -8,7 +8,7 @@ The active development branch is feature/mvp-foundation.
 
 Implemented in this branch:
 - WPF dashboard with a Polish-language dark interface.
-- Read-only Windows hardware discovery for graphics adapters, displays and recognizable game controllers.
+- Read-only Windows hardware discovery for CPU, graphics adapters, displays, recognizable game controllers and USB VID/PID identifiers.
 - Firmware boot-mode and Secure Boot state lookup through Windows registry values.
 - Preliminary compatibility assessment with blockers, warnings and informational findings.
 - Core domain models and validation for basic boot profiles.
@@ -16,7 +16,7 @@ Implemented in this branch:
 
 Not implemented yet:
 - English/localization and light theme.
-- Manual hardware selection and full CPU/USB VID/PID inventory.
+- Manual hardware selection and broader device-class inventory.
 - rEFInd EFI payload integration and configuration generation.
 - ZIP packaging, checksum manifest, USB writing or ESP installation.
 
