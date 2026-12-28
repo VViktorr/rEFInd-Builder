@@ -66,6 +66,18 @@ public sealed class BootProfileValidator
             issues.Add(new("PROFILE_SCAN_MODE_EMPTY", "Select at least one boot-loader scan location."));
         }
 
+        if (profile.Patriot63 is not null)
+        {
+            try
+            {
+                new Patriot63ConfigGenerator().Validate(profile.Patriot63);
+            }
+            catch (InvalidDataException exception)
+            {
+                issues.Add(new("PROFILE_PATRIOT63_INVALID", exception.Message));
+            }
+        }
+
         return new ProfileValidationResult(issues);
     }
 }
