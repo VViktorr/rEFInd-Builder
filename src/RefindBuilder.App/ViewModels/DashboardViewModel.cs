@@ -14,6 +14,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private readonly IHardwareProbe _hardwareProbe;
     private readonly PreflightValidator _preflightValidator;
     private readonly IProfileRepository _profileRepository;
+    private readonly IProfileFileDialogService _profileFileDialogService;
     private readonly BootProfileValidator _profileValidator;
     private readonly RefindConfigGenerator _configGenerator;
     private readonly ITextFileExportDialog _fileExportDialog;
@@ -57,6 +58,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         IHardwareProbe hardwareProbe,
         PreflightValidator preflightValidator,
         IProfileRepository profileRepository,
+        IProfileFileDialogService profileFileDialogService,
         BootProfileValidator profileValidator,
         RefindConfigGenerator configGenerator,
         ITextFileExportDialog fileExportDialog,
@@ -68,6 +70,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         _hardwareProbe = hardwareProbe ?? throw new ArgumentNullException(nameof(hardwareProbe));
         _preflightValidator = preflightValidator ?? throw new ArgumentNullException(nameof(preflightValidator));
         _profileRepository = profileRepository ?? throw new ArgumentNullException(nameof(profileRepository));
+        _profileFileDialogService = profileFileDialogService ?? throw new ArgumentNullException(nameof(profileFileDialogService));
         _profileValidator = profileValidator ?? throw new ArgumentNullException(nameof(profileValidator));
         _configGenerator = configGenerator ?? throw new ArgumentNullException(nameof(configGenerator));
         _fileExportDialog = fileExportDialog ?? throw new ArgumentNullException(nameof(fileExportDialog));
@@ -85,6 +88,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         SaveProfileCommand = new AsyncRelayCommand(SaveProfileAsync, () => !IsProfileBusy);
         ApplySelectedProfileCommand = new RelayCommand(ApplySelectedProfile, () => SelectedProfile is not null);
         NewProfileCommand = new RelayCommand(CreateNewProfile, () => !IsProfileBusy);
+        DuplicateProfileCommand = new AsyncRelayCommand(DuplicateProfileAsync, () => !IsProfileBusy && SelectedProfile is not null);
+        DeleteProfileCommand = new AsyncRelayCommand(DeleteProfileAsync, () => !IsProfileBusy && SelectedProfile is not null);
+        ImportProfileCommand = new AsyncRelayCommand(ImportProfileAsync, () => !IsProfileBusy);
+        ExportProfileCommand = new AsyncRelayCommand(ExportProfileAsync, () => !IsProfileBusy && SelectedProfile is not null);
         GenerateConfigCommand = new RelayCommand(GenerateConfig, () => !IsProfileBusy);
         ExportConfigCommand = new RelayCommand(ExportGeneratedConfig, () =>
             !IsProfileBusy && !string.IsNullOrWhiteSpace(GeneratedConfigText));
@@ -103,6 +110,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public AsyncRelayCommand SaveProfileCommand { get; }
     public RelayCommand ApplySelectedProfileCommand { get; }
     public RelayCommand NewProfileCommand { get; }
+    public AsyncRelayCommand DuplicateProfileCommand { get; }
+    public AsyncRelayCommand DeleteProfileCommand { get; }
+    public AsyncRelayCommand ImportProfileCommand { get; }
+    public AsyncRelayCommand ExportProfileCommand { get; }
     public RelayCommand GenerateConfigCommand { get; }
     public RelayCommand ExportConfigCommand { get; }
     public RelayCommand SelectEfiBinaryCommand { get; }
@@ -136,6 +147,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
                 GenerateConfigCommand.NotifyCanExecuteChanged();
                 ExportConfigCommand.NotifyCanExecuteChanged();
                 NewProfileCommand.NotifyCanExecuteChanged();
+                DuplicateProfileCommand.NotifyCanExecuteChanged();
+                DeleteProfileCommand.NotifyCanExecuteChanged();
+                ImportProfileCommand.NotifyCanExecuteChanged();
+                ExportProfileCommand.NotifyCanExecuteChanged();
                 BuildPackageCommand.NotifyCanExecuteChanged();
             }
         }
@@ -184,6 +199,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
             if (SetProperty(ref _selectedProfile, value))
             {
                 ApplySelectedProfileCommand.NotifyCanExecuteChanged();
+                DuplicateProfileCommand.NotifyCanExecuteChanged();
+                DeleteProfileCommand.NotifyCanExecuteChanged();
+                ExportProfileCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -393,6 +411,146 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         ApplyProfileToEditor(BootProfile.CreateDefault("New profile"));
         GenerateConfig();
         ProfileStatusText = "Nowy profil. Zapis utworzy osobny plik i nie nadpisze istniejącego profilu.";
+    }
+
+    private async Task DuplicateProfileAsync()
+    {
+        if (!TryBuildProfile(out var sourceProfile, out var error))
+        {
+            ProfileStatusText = error;
+            return;
+        }
+
+        IsProfileBusy = true;
+        try
+        {
+            var suffix = " (kopia)";
+            var baseName = sourceProfile.Name;
+            if (baseName.Length + suffix.Length > 80)
+            {
+                baseName = baseName[..(80 - suffix.Length)].TrimEnd();
+            }
+
+            var duplicate = sourceProfile with
+            {
+                Id = Guid.NewGuid(),
+                Name = baseName + suffix,
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            };
+
+            await _profileRepository.SaveAsync(duplicate);
+            await RefreshProfilesAsync(duplicate.Id);
+            ApplyProfileToEditor(duplicate);
+            ProfileStatusText = $"Utworzono kopię profilu „{duplicate.Name}”. Oryginał pozostał bez zmian.";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się skopiować profilu: {exception.Message}";
+        }
+        finally
+        {
+            IsProfileBusy = false;
+        }
+    }
+
+    private async Task DeleteProfileAsync()
+    {
+        var profile = SelectedProfile;
+        if (profile is null || !_profileFileDialogService.ConfirmProfileDeletion(profile.Name))
+        {
+            return;
+        }
+
+        IsProfileBusy = true;
+        try
+        {
+            await _profileRepository.DeleteAsync(profile.Id);
+            await RefreshProfilesAsync();
+            if (SelectedProfile is not null)
+            {
+                ApplyProfileToEditor(SelectedProfile);
+                GenerateConfig();
+            }
+            else
+            {
+                ApplyProfileToEditor(BootProfile.CreateDefault("Default profile"));
+                GenerateConfig();
+            }
+
+            ProfileStatusText = $"Usunięto lokalny profil „{profile.Name}”.";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się usunąć profilu: {exception.Message}";
+        }
+        finally
+        {
+            IsProfileBusy = false;
+        }
+    }
+
+    private async Task ImportProfileAsync()
+    {
+        var sourcePath = _profileFileDialogService.SelectProfileToImport();
+        if (string.IsNullOrWhiteSpace(sourcePath))
+        {
+            return;
+        }
+
+        IsProfileBusy = true;
+        try
+        {
+            var imported = await _profileRepository.ImportAsync(sourcePath);
+            await RefreshProfilesAsync(imported.Id);
+            ApplyProfileToEditor(imported);
+            GenerateConfig();
+            ProfileStatusText = $"Zaimportowano profil „{imported.Name}” jako nową lokalną kopię.";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się zaimportować profilu: {exception.Message}";
+        }
+        finally
+        {
+            IsProfileBusy = false;
+        }
+    }
+
+    private async Task ExportProfileAsync()
+    {
+        if (!TryBuildProfile(out var profile, out var error))
+        {
+            ProfileStatusText = error;
+            return;
+        }
+
+        var safeName = string.Concat(profile.Name.Select(character =>
+            char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')).Trim('-');
+        if (string.IsNullOrWhiteSpace(safeName))
+        {
+            safeName = "refind-profile";
+        }
+
+        var destinationPath = _profileFileDialogService.SelectProfileExportDestination($"{safeName}.json");
+        if (string.IsNullOrWhiteSpace(destinationPath))
+        {
+            return;
+        }
+
+        IsProfileBusy = true;
+        try
+        {
+            await _profileRepository.ExportAsync(profile, destinationPath);
+            ProfileStatusText = $"Wyeksportowano profil do pliku JSON: {destinationPath}";
+        }
+        catch (Exception exception)
+        {
+            ProfileStatusText = $"Nie udało się wyeksportować profilu: {exception.Message}";
+        }
+        finally
+        {
+            IsProfileBusy = false;
+        }
     }
 
     private void ApplyProfileToEditor(BootProfile profile)
