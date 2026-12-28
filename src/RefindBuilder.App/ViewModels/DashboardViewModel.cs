@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Microsoft.Win32;
 using RefindBuilder.App.Commands;
 using RefindBuilder.App.Services;
 using RefindBuilder.Core.Models;
@@ -21,6 +22,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private readonly IEfiPackageBuilder _efiPackageBuilder;
     private readonly IEfiPackageDialogService _efiPackageDialogService;
     private readonly ControllerCompatibilityCatalog _controllerCatalog;
+    private readonly UefiDiagnosticReportParser _diagnosticParser = new();
     private readonly string _refindAssetsDirectory;
     private readonly string _upstreamCommit;
 
@@ -56,6 +58,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _efiBinaryPath = string.Empty;
     private string _packageStatusText = "Wybierz zbudowany plik rEFInd EFI x86-64, aby przygotować archiwum ZIP.";
     private string _packageSha256Text = string.Empty;
+    private string _diagnosticSummary = "Zaimportuj archiwum Patriot-log-*.zip z testu uruchomionego w rEFInd.";
+    private string _diagnosticSource = string.Empty;
+    private string _diagnosticEvidenceText = string.Empty;
 
     public DashboardViewModel(
         IHardwareProbe hardwareProbe,
@@ -102,6 +107,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         SelectEfiBinaryCommand = new RelayCommand(SelectEfiBinary, () => !IsPackageBusy);
         BuildPackageCommand = new AsyncRelayCommand(BuildPackageAsync, () =>
             !IsPackageBusy && !IsProfileBusy && !string.IsNullOrWhiteSpace(EfiBinaryPath));
+        ImportUefiDiagnosticsCommand = new RelayCommand(ImportUefiDiagnostics);
 
         ApplyProfileToEditor(BootProfile.CreateDefault());
         GenerateConfig();
@@ -122,8 +128,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     public RelayCommand ExportConfigCommand { get; }
     public RelayCommand SelectEfiBinaryCommand { get; }
     public AsyncRelayCommand BuildPackageCommand { get; }
+    public RelayCommand ImportUefiDiagnosticsCommand { get; }
 
     public ObservableCollection<CompatibilityIssueItem> Issues { get; } = [];
+    public ObservableCollection<UefiDiagnosticFinding> DiagnosticFindings { get; } = [];
     public ObservableCollection<string> ControllerChoices { get; } = ["Xbox Controller", "8BitDo Ultimate 2 (Patriot 6.3 reference)", "GameSir Controller", "Sony PlayStation Controller", "Inny kontroler"];
     public ObservableCollection<BootProfile> Profiles { get; } = [];
     public IReadOnlyList<string> ThemeOptions { get; } = ["default", "snowy"];
@@ -704,6 +712,41 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         EfiBinaryPath = selectedPath;
         PackageStatusText = "Plik wybrany. Przed spakowaniem zostanie sprawdzony nagłówek PE32+, architektura x86-64 i sekcja SBAT.";
         PackageSha256Text = string.Empty;
+    }
+
+    private void ImportUefiDiagnostics()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Wybierz archiwum diagnostyczne Patriot 6.3",
+            Filter = "Archiwum logów Patriot (*.zip)|*.zip|Wszystkie pliki (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            var report = _diagnosticParser.ParseArchive(dialog.FileName);
+            DiagnosticFindings.Clear();
+            foreach (var finding in report.Findings)
+                DiagnosticFindings.Add(finding);
+
+            DiagnosticSource = $"Źródło: {report.SourceFile} • zdarzenia kontrolera: {report.TraceEvents}";
+            DiagnosticSummary = report.Summary;
+            DiagnosticEvidenceText = report.Evidence.Count == 0
+                ? "Brak rozpoznanych wpisów licznikowych. Dostępny log może zawierać tylko raport GOP/EDID."
+                : string.Join(Environment.NewLine, report.Evidence);
+            StatusText = "Zaimportowano diagnostykę UEFI. Sugestie nie instalują ani nie zmieniają sterowników.";
+        }
+        catch (Exception exception)
+        {
+            DiagnosticFindings.Clear();
+            DiagnosticSummary = $"Nie udało się odczytać archiwum: {exception.Message}";
+            DiagnosticSource = string.Empty;
+            DiagnosticEvidenceText = string.Empty;
+        }
     }
 
     private async Task BuildPackageAsync()
