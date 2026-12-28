@@ -19,14 +19,16 @@ Implemented in this branch:
 - Offline ZIP package staging: validates the selected CI artifact's metadata and SHA-256, then stages EFI/refind, generated configuration, icons, fonts, banners, x64 filesystem drivers, legal notices, an optional selected theme, writable vars/ and a package manifest.
 - Commit-pinned Patriot 6.3 reference for the 8BitDo Ultimate 2 XInput receiver. The dashboard recognizes the documented USB identities 2DC8:6013 (idle/docked) and 2DC8:310B (active XInput), while correctly leaving UEFI compatibility unconfirmed.
 - UEFI diagnostic workflow: import the Patriot 6.3 `Patriot-log-*.zip` export into the Diagnostics view. The app parses `patriot63.log` and `gop63.log`, surfaces USB/XInput initialization, packet, timeout, async, loss and disconnect findings, and recommends the next test without installing drivers.
+- Windows/UEFI dual-source display analysis: Windows WMI inventory reads monitor EDID identity, active state and DP/HDMI output technology; Patriot logs contribute GOP handles, advertised resolutions, EDID IDs and mirror BLT outcomes. The app correlates exact manufacturer/product IDs and only recommends DP↔HDMI auto-switch when at least two displays match across both sources.
+- Patriot 6.3 profile editor persists controller mode F1–F6, timeout preset, logging, boot display, TV FHD/UHD preference and pad-activity auto-switch. Packaging emits the exact eight-byte `EFI/refind/patriot63.cfg` format documented by Patriot `panel54.h`; the generic upstream EFI does not consume this file until the Patriot runtime port is integrated.
 - Separate Linux CI job runs Patriot 6.3 protocol tests and builds its reference EFI as a separate artifact; it is not silently substituted for the generic upstream rEFInd build.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
 - Controller evidence selection now uses an explicit priority; manual selection is rejected as catalog evidence and cannot override hardware-test records.
 
 Not implemented yet:
 - English/localization and light theme.
-- Manual GPU/display selection and broader device-class inventory; the dashboard currently supports manual controller selection and detected-controller choices.
-- Porting the Patriot 6.3 XInput polling, report parsing, left-stick mapping and diagnostics into the Builder's own rEFInd build. The current milestone records its protocol/identity reference and builds a separate reference artifact; it does not yet claim the Builder-generated generic EFI has native XInput support.
+- Manual GPU selection, explicit per-monitor role assignment and a guided visual confirmation step for each DP/HDMI output. Windows EDID/connector inventory and UEFI GOP/EDID correlation are now present, but output-to-physical-screen mapping still requires the Patriot pattern test and user confirmation.
+- Porting the Patriot 6.3 XInput polling, report parsing, left-stick mapping, GOP display switching and diagnostics into the Builder's own rEFInd build. The current milestone can create the Patriot settings file and analyze its logs, but it does not yet claim the Builder-generated generic EFI has native XInput or automatic display switching.
 - Curated controller database and experimentally verified UEFI input compatibility matrix (Windows detection, USB identity or manual selection alone never marks UEFI support as confirmed).
 - Secure Boot signing and trust-chain verification.
 - USB writing, ESP installation, backup/restore or firmware-variable management.
