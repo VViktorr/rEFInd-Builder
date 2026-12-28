@@ -21,7 +21,7 @@ public sealed class RefindConfigGeneratorTests
 
         Assert.Contains("timeout 0", config);
         Assert.Contains("use_nvram false", config);
-        Assert.Contains("scanfor internal,external,optical", config);
+        Assert.Contains("scanfor internal,external,optical,manual", config);
         Assert.Contains("showtools about,reboot", config);
         Assert.DoesNotContain("default_selection", config);
     }
@@ -38,7 +38,7 @@ public sealed class RefindConfigGeneratorTests
     }
 
     [Fact]
-    public void ScanOptions_OnlyContainSelectedLocations()
+    public void ScanOptions_OnlyContainSelectedDiskLocations_AndKeepManualEntries()
     {
         var profile = BootProfile.CreateDefault() with
         {
@@ -49,7 +49,7 @@ public sealed class RefindConfigGeneratorTests
 
         var config = _generator.Generate(profile);
 
-        Assert.Contains("scanfor internal,optical", config);
+        Assert.Contains("scanfor internal,optical,manual", config);
         Assert.DoesNotContain("scanfor internal,external,optical", config);
     }
 
@@ -61,6 +61,16 @@ public sealed class RefindConfigGeneratorTests
         var config = _generator.Generate(profile);
 
         Assert.Contains("default_selection \"Windows Boot Manager\"", config);
+    }
+
+    [Fact]
+    public void NonDefaultTheme_AddsIncludeDirective()
+    {
+        var profile = BootProfile.CreateDefault() with { ThemeId = "snowy" };
+
+        var config = _generator.Generate(profile);
+
+        Assert.Contains("include themes/snowy/theme.conf", config);
     }
 
     [Fact]
