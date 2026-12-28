@@ -22,12 +22,12 @@
                         </Border>
                         <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="rEFInd Builder" FontWeight="Bold" FontSize="17"/>
-                            <TextBlock Text="UEFI PROFILE STUDIO" FontSize="9" Foreground="{StaticResource MutedBrush}" CharacterSpacing="1.5"/>
+                            <TextBlock Text="UEFI PROFILE STUDIO" FontSize="9" Foreground="{StaticResource MutedBrush}"/>
                         </StackPanel>
                     </StackPanel>
 
                     <TextBlock Text="WORKSPACE" Foreground="{StaticResource MutedBrush}" FontSize="10"
-                               FontWeight="Bold" Margin="4,0,0,12" CharacterSpacing="1.6"/>
+                               FontWeight="Bold" Margin="4,0,0,12"/>
                     <Border Background="#292F3B" CornerRadius="9" Padding="12" Margin="0,0,0,7">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="◈" Foreground="{StaticResource AccentBrush}" FontSize="16" Width="28"/>
@@ -55,7 +55,7 @@
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,20,0,2">
                     <Border Background="#222834" CornerRadius="10" Padding="13">
                         <StackPanel>
-                            <TextBlock Text="WERSJA ROBOCZA" FontSize="9" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" CharacterSpacing="1.3"/>
+                            <TextBlock Text="WERSJA ROBOCZA" FontSize="9" Foreground="{StaticResource MutedBrush}" FontWeight="Bold"/>
                             <TextBlock Text="MVP 0.1 • lokalny podgląd" Margin="0,7,0,0" FontSize="11"/>
                             <TextBlock Text="Bez zmian w NVRAM i boot order" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,4,0,0"/>
                         </StackPanel>
@@ -87,32 +87,32 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="STATUS" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.4"/>
+                            <TextBlock Text="STATUS" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding StatusText}" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,0"/>
                             <TextBlock Text="{Binding LastScanSummary}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,5,0,0"/>
                         </StackPanel>
                         <ProgressBar Grid.Column="1" Width="86" Height="5" IsIndeterminate="{Binding IsScanning}"
-                                     VerticalAlignment="Center" Visibility="{Binding IsScanning, Converter={x:Static BooleanToVisibilityConverter.Instance}}"/>
+                                     VerticalAlignment="Center" Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     </Grid>
                 </Border>
 
                 <UniformGrid Columns="3" Margin="0,0,0,17">
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,12,0">
                         <StackPanel>
-                            <TextBlock Text="KOMPUTER" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.2"/>
+                            <TextBlock Text="KOMPUTER" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding HostSummary}" FontSize="13" FontWeight="SemiBold" Margin="0,11,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,12,0">
                         <StackPanel>
-                            <TextBlock Text="TRYB FIRMWARE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.2"/>
+                            <TextBlock Text="TRYB FIRMWARE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding FirmwareSummary}" FontSize="22" FontWeight="Bold" Margin="0,8,0,0"/>
                             <TextBlock Text="Wymagany UEFI" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,3,0,0"/>
                         </StackPanel>
                     </Border>
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17">
                         <StackPanel>
-                            <TextBlock Text="SECURE BOOT" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.2"/>
+                            <TextBlock Text="SECURE BOOT" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding SecureBootSummary}" FontSize="22" FontWeight="Bold" Margin="0,8,0,0"/>
                             <TextBlock Text="Łańcuch podpisu wymaga walidacji" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
@@ -123,21 +123,21 @@
                 <UniformGrid Columns="2" Margin="0,0,0,18">
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,12,12">
                         <StackPanel>
-                            <TextBlock Text="GRAFIKA" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.2"/>
+                            <TextBlock Text="GRAFIKA" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding GpuSummary}" FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap"/>
                             <TextBlock Text="GOP w firmware niepotwierdzony" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
                     <Border Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="MONITORY" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.2"/>
+                            <TextBlock Text="MONITORY" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding DisplaySummary}" FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap"/>
                             <TextBlock Text="EDID w pre-boot niepotwierdzony" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
                     <Border Grid.ColumnSpan="2" Background="{StaticResource PanelBrush}" CornerRadius="13" Padding="17" Margin="0,0,0,0">
                         <StackPanel>
-                            <TextBlock Text="KONTROLERY" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold" CharacterSpacing="1.2"/>
+                            <TextBlock Text="KONTROLERY" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
                             <TextBlock Text="{Binding ControllerSummary}" FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap"/>
                             <TextBlock Text="Windows HID/XInput ≠ potwierdzona obsługa UEFI" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                         </StackPanel>
