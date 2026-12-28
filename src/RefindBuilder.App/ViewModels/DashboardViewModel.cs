@@ -70,12 +70,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     private string _diagnosticModeSummary = string.Empty;
     private string _diagnosticDisplaySummary = "Najpierw wykonaj skanowanie Windows, a potem zaimportuj raport GOP/EDID z Patriot 6.3.";
     private string _diagnosticEvidenceText = string.Empty;
-    private PatriotControllerMode _selectedPatriotControllerMode = PatriotControllerMode.AsyncWithLed;
-    private PatriotBootDisplayMode _selectedPatriotBootDisplay = PatriotBootDisplayMode.MonitorDisplayPort;
+    private PatriotControllerMode _selectedPatriotControllerMode = PatriotControllerMode.Disabled;
+    private PatriotBootDisplayMode _selectedPatriotBootDisplay = PatriotBootDisplayMode.FirmwareDefault;
     private PatriotTimeoutPreset _selectedPatriotTimeoutPreset = PatriotTimeoutPreset.UseRefindConfig;
     private bool _patriotControllerLogging = true;
-    private bool _patriotTelevisionUhd = true;
-    private bool _patriotAutoSwitchDisplay = true;
+    private bool _patriotTelevisionUhd;
+    private bool _patriotAutoSwitchDisplay;
 
     public DashboardViewModel(
         IHardwareProbe hardwareProbe,
