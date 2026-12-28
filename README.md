@@ -51,7 +51,7 @@ The rEFInd EFI and filesystem drivers are built separately on Ubuntu using GNU-E
 
 ## Profile data
 
-Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export preserves the selected profile settings.
+Profiles are stored locally under %APPDATA%\rEFIndBuilder\Profiles as JSON files. They are not uploaded or synchronized. Import validates the file and assigns a new local ID; export writes the selected saved profile. Save editor changes before exporting.
 
 ## Package output
 
