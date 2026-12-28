@@ -52,7 +52,9 @@ jobs:
           make -C third_party/refind gnuefi
           test -s third_party/refind/refind/refind_x64.efi
           file third_party/refind/refind/refind_x64.efi
+          file third_party/refind/refind/refind_x64.efi | grep -q "PE32+ executable (EFI application) x86-64"
           objdump -h third_party/refind/refind/refind_x64.efi
+          objdump -h third_party/refind/refind/refind_x64.efi | grep -q "[.]sbat"
 
       - name: Create build report
         shell: bash
