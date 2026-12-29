@@ -19,10 +19,12 @@ notes or move the pin without reviewing the new source diff.
   15,500 activation threshold, one-shot stick gestures and neutral re-arming.
 - A separate portable C module now validates the known USB device identity,
   active interface tuple, unique interrupt-IN endpoint and 20-byte XInput
-  report, then maps button/left-stick state to logical menu actions. Host tests
-  exercise these pieces under AddressSanitizer and UndefinedBehaviorSanitizer.
-  The C module is not yet linked into the EFI image and does not call UEFI USB
-  services. Neither implementation proves hardware compatibility.
+  report, maps button/left-stick state to logical menu actions and validates
+  the exact eight-byte `patriot63.cfg` format with conservative defaults on
+  malformed or unknown-version data. Host tests exercise these pieces under
+  AddressSanitizer and UndefinedBehaviorSanitizer. The C module is not yet
+  linked into the EFI image and does not call UEFI USB or file services. Neither
+  implementation proves hardware compatibility.
 
 ## Runtime port work still required
 
@@ -42,8 +44,10 @@ implement and review these pieces in the Builder-owned rEFInd source:
    neutral re-arming without introducing blocking work.
 4. Integrate resulting input events with rEFInd's menu input path without
    blocking firmware callbacks or changing keyboard semantics.
-5. Read and validate patriot63.cfg from the package location. Missing,
-   malformed or unknown-version files must fall back to upstream behaviour.
+5. Add UEFI file I/O to read exactly eight bytes from `patriot63.cfg`
+   beside the EFI application and pass them to the host-tested parser. Missing,
+   truncated, oversized, malformed or unknown-version files must leave the
+   controller disabled and preserve upstream boot behaviour.
 6. Keep GOP/EDID routing as a separate opt-in subsystem. Require fresh
    device-path, EDID and GOP evidence at the moment of switching; reject
    ambiguous/multiple matches and never infer clone mode from handle count.
