@@ -42,6 +42,22 @@ Do not advance the upstream pin simply by following master. Review the upstream 
 
 The XInput/Patriot repository is a separate, commit-pinned research input. Its full binary installer or MOK procedure must not be copied into the generic Builder. Review and port individual source patches against the pinned upstream tree.
 
+## Patriot 6.3 portable firmware protocol tests
+
+The portable C protocol module is kept outside the upstream rEFInd submodule
+until its UEFI service integration and menu hooks are reviewed. It can be
+compiled and exercised on Ubuntu without running firmware:
+
+    bash tests/patriot63/run.sh
+
+The runner enables strict compiler warnings plus AddressSanitizer and
+UndefinedBehaviorSanitizer. It tests the documented receiver identities,
+active interface and endpoint descriptor checks, packet framing and field
+decoding, button mapping, stick thresholds, one-shot gestures and neutral
+re-arming. Passing these host tests validates the portable C logic only; it
+does not establish that the module is linked into the EFI application or that
+the target firmware/receiver works.
+
 ## Local profile storage and transfer
 
 Boot profiles are JSON documents in:
