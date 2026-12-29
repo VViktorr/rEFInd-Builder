@@ -83,6 +83,28 @@ jobs:
             }
           }
 
+      - name: Smoke-test published WPF application startup
+        shell: pwsh
+        run: |
+          $publishRoot = Resolve-Path ".\\artifacts\\rEFInd-Builder-win-x64"
+          $exe = Join-Path $publishRoot "rEFInd Builder.exe"
+          $log = Join-Path $env:LOCALAPPDATA "rEFIndBuilder\\Logs\\startup.log"
+          if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
+          $env:REFINDBUILDER_SMOKE_TEST = "1"
+          $process = Start-Process -FilePath $exe -WorkingDirectory $publishRoot -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            $process.Refresh()
+            if ($process.HasExited) {
+              $details = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Raw } else { "No startup log was produced." }
+              throw "rEFInd Builder exited during startup (code $($process.ExitCode)). $details"
+            }
+            Write-Host "WPF process remained alive for 10 seconds after startup."
+          }
+          finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+
       - name: Upload Windows application
         uses: actions/upload-artifact@v4
         with:
