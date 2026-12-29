@@ -44,7 +44,6 @@ static PATRIOT63_USB_IO *Patriot63Usb;
 static UINT8 Patriot63EndpointAddress;
 static UINTN Patriot63EndpointCapacity;
 static UINTN Patriot63RetryTicks;
-static BOOLEAN Patriot63SettingsLoaded;
 static BOOLEAN Patriot63WaitingForNeutral;
 static BOOLEAN Patriot63Initialised;
 
@@ -190,6 +189,7 @@ static BOOLEAN Patriot63Discover(VOID)
         &handle_count,
         &handles);
     if (EFI_ERROR(status) || handles == NULL || handle_count == 0) {
+        Patriot63RetryTicks = 25;
         return FALSE;
     }
 
@@ -210,6 +210,7 @@ static BOOLEAN Patriot63Discover(VOID)
     /* Do not guess when multiple active receivers match the same identity. */
     if (matches != 1 || selected_handle == NULL || selected_usb == NULL) {
         Patriot63ResetConnection();
+        Patriot63RetryTicks = 25;
         return FALSE;
     }
 
@@ -319,7 +320,6 @@ static BOOLEAN Patriot63ToKey(
 
 static BOOLEAN Patriot63Begin(VOID)
 {
-    Patriot63SettingsLoaded = TRUE;
     Patriot63Initialised = Patriot63LoadSettings();
     Patriot63ResetConnection();
     return Patriot63Initialised;
@@ -351,8 +351,10 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
             return FALSE;
         }
 
-        Patriot63RetryTicks = 25; /* Retry discovery at approximately 2 Hz at 20 ms/menu tick. */
-        return Patriot63Discover() ? FALSE : FALSE;
+        /* Retry discovery at approximately 2 Hz at a 20 ms menu tick. */
+        Patriot63RetryTicks = 25;
+        (VOID)Patriot63Discover();
+        return FALSE;
     }
 
     if (!Patriot63IsConnected()) {
@@ -367,14 +369,17 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
     }
 
     packet_length = Patriot63EndpointCapacity;
-    transfer_status = refit_call6_wrapper(
-        Patriot63Usb->SyncInterruptTransfer,
-        Patriot63Usb,
-        Patriot63EndpointAddress,
-        packet,
-        &packet_length,
-        25,
-        &transfer_result);
+    {
+        static const UINTN poll_timeouts[5] = { 0, 3, 3, 25, 100 };
+        transfer_status = refit_call6_wrapper(
+            Patriot63Usb->SyncInterruptTransfer,
+            Patriot63Usb,
+            Patriot63EndpointAddress,
+            packet,
+            &packet_length,
+            poll_timeouts[Patriot63Settings.controller_mode],
+            &transfer_result);
+    }
 
     if (EFI_ERROR(transfer_status) || transfer_result != 0 ||
         !patriot63_parse_report(
@@ -406,7 +411,6 @@ static VOID Patriot63End(VOID)
 {
     Patriot63ResetConnection();
     patriot63_settings_set_defaults(&Patriot63Settings);
-    Patriot63SettingsLoaded = FALSE;
     Patriot63Initialised = FALSE;
 }
 
