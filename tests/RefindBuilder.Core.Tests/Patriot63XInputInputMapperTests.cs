@@ -57,6 +57,26 @@ public sealed class Patriot63XInputInputMapperTests
     }
 
     [Fact]
+    public void UsesInclusiveDeadZoneAndActivationThresholdBoundaries()
+    {
+        var mapper = new Patriot63XInputInputMapper();
+
+        Assert.Null(mapper.Map(Report(leftX: 8_500)));
+        Assert.Null(mapper.Map(Report(leftX: 15_499)));
+        Assert.Equal(Patriot63MenuInput.Right, mapper.Map(Report(leftX: 15_500)));
+    }
+
+    [Fact]
+    public void HandlesMinimumSignedAxisValueWithoutOverflow()
+    {
+        var mapper = new Patriot63XInputInputMapper();
+
+        mapper.Map(Report());
+
+        Assert.Equal(Patriot63MenuInput.Left, mapper.Map(Report(leftX: short.MinValue)));
+    }
+
+    [Fact]
     public void DoesNotEmitStickActionUntilItHasReturnedToNeutral()
     {
         var mapper = new Patriot63XInputInputMapper();
