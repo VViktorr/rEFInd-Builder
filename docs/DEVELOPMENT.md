@@ -55,9 +55,28 @@ UndefinedBehaviorSanitizer. It tests the documented receiver identities,
 active interface and endpoint descriptor checks, packet framing and field
 decoding, button mapping, stick thresholds, one-shot gestures, neutral
 re-arming and strict parsing of the eight-byte `patriot63.cfg` file with safe
-fallbacks. Passing these host tests validates portable C logic only; it does
-not establish that the module is linked into the EFI application, that UEFI
-file/USB services are connected, or that the target firmware/receiver works.
+fallbacks. These host tests validate the portable C logic only. A separate
+workflow compiles the module into an experimental x64 EFI with synchronous
+F1-F4 USB input and the read-only settings loader; neither host tests nor a
+successful EFI link prove that the target firmware/receiver works.
+
+## Experimental Patriot 6.3 EFI
+
+The experimental workflow is separate from the standard clean upstream EFI:
+
+    .github/workflows/build-patriot63-runtime.yml
+
+It verifies the pinned rEFInd submodule, applies
+`tools/apply_patriot63_uefi_port.py` to the disposable CI checkout, then builds
+and uploads `refind_x64_patriot63_experimental.efi`. The patcher refuses an
+unexpected upstream commit or source layout. It does not update the submodule
+gitlink, the upstream repository or the standard EFI artifact.
+
+The experimental image is unsigned and supports synchronous controller modes
+F1-F4 only. F5/F6 asynchronous input and DP/HDMI display switching are disabled.
+It is not selected by the normal ZIP package builder and has not been tested on
+physical UEFI hardware. Do not treat successful compilation as compatibility
+or Secure Boot validation.
 
 ## Local profile storage and transfer
 
