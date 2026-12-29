@@ -39,6 +39,18 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
     return text.replace(old, new, 1)
 
 
+def insert_after_line_containing(text: str, marker: str, inserted_lines: list[str], label: str) -> str:
+    lines = text.splitlines(keepends=True)
+    matches = [index for index, line in enumerate(lines) if marker in line]
+    if len(matches) != 1:
+        fail(f"expected exactly one {label} line, found {len(matches)}")
+    index = matches[0]
+    indent = lines[index][: len(lines[index]) - len(lines[index].lstrip(" \t"))]
+    addition = [indent + line + "\n" for line in inserted_lines]
+    lines[index + 1:index + 1] = addition
+    return "".join(lines)
+
+
 def main() -> None:
     lock_path = ROOT / "third_party" / "refind.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -90,12 +102,13 @@ def main() -> None:
         "RunGenericMenu local-state",
     )
 
-    block = replace_once(
+    block = insert_after_line_containing(
         block,
-        "        LOG(2, LOG_LINE_NORMAL, L\"Running menu screen: '%s'\", Screen->Title);\n",
-        "        LOG(2, LOG_LINE_NORMAL, L\"Running menu screen: '%s'\", Screen->Title);\n"
-        "        if (Patriot63MainMenu && Screen->TimeoutSeconds != -1)\n"
-        "            Patriot63ControllerEnabled = Patriot63Begin();\n",
+        "Running menu screen:",
+        [
+            "if (Patriot63MainMenu && Screen->TimeoutSeconds != -1)",
+            "    Patriot63ControllerEnabled = Patriot63Begin();",
+        ],
         "RunGenericMenu initialization",
     )
 
