@@ -282,6 +282,57 @@ bool patriot63_parse_report(
     return true;
 }
 
+void patriot63_settings_set_defaults(patriot63_settings *settings)
+{
+    if (settings == NULL) {
+        return;
+    }
+
+    settings->controller_mode = 0;
+    settings->timeout_preset = 0;
+    settings->logging_enabled = true;
+    settings->tv_uhd = false;
+    settings->boot_display = 0;
+    settings->auto_switch = false;
+}
+
+bool patriot63_parse_settings(
+    const uint8_t *data,
+    size_t data_length,
+    patriot63_settings *settings)
+{
+    patriot63_settings parsed;
+
+    if (settings == NULL) {
+        return false;
+    }
+
+    patriot63_settings_set_defaults(settings);
+
+    if (data == NULL ||
+        data_length != PATRIOT63_CONFIG_LENGTH ||
+        data[0] != PATRIOT63_CONFIG_MAGIC ||
+        data[1] != PATRIOT63_CONFIG_VERSION ||
+        data[2] > PATRIOT63_CONTROLLER_MODE_MAX ||
+        data[3] > PATRIOT63_TIMEOUT_PRESET_MAX ||
+        data[4] > 1 ||
+        data[5] > 1 ||
+        data[6] > PATRIOT63_BOOT_DISPLAY_MAX ||
+        data[7] > 1) {
+        return false;
+    }
+
+    parsed.controller_mode = data[2];
+    parsed.timeout_preset = data[3];
+    parsed.logging_enabled = data[4] != 0;
+    parsed.tv_uhd = data[5] != 0;
+    parsed.boot_display = data[6];
+    parsed.auto_switch = data[7] != 0;
+
+    *settings = parsed;
+    return true;
+}
+
 void patriot63_input_mapper_reset(patriot63_input_mapper *mapper)
 {
     if (mapper == NULL) {
