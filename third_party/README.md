@@ -78,5 +78,6 @@ interrupt-IN endpoint and report framing, and provides the tested menu-input
 state mapper. Its host tests run with AddressSanitizer and UndefinedBehaviorSanitizer.
 It is intentionally not linked into the clean upstream EFI yet: UEFI USB
 protocol binding, synchronous/asynchronous I/O, callback cancellation,
-reconnection, configuration loading and rEFInd menu dispatch remain separate
-integration work.
+reconnection, UEFI file I/O for the validated settings parser and rEFInd
+menu dispatch remain separate integration work. The eight-byte config parser
+is host-tested, but the firmware image does not yet read `patriot63.cfg`.
