@@ -34,6 +34,13 @@
 #define PATRIOT63_STICK_DEAD_ZONE            8500
 #define PATRIOT63_STICK_ACTIVATION           15500
 
+#define PATRIOT63_CONFIG_LENGTH              8U
+#define PATRIOT63_CONFIG_MAGIC               ((uint8_t)'P')
+#define PATRIOT63_CONFIG_VERSION             UINT8_C(60)
+#define PATRIOT63_CONTROLLER_MODE_MAX        UINT8_C(6)
+#define PATRIOT63_TIMEOUT_PRESET_MAX         UINT8_C(5)
+#define PATRIOT63_BOOT_DISPLAY_MAX           UINT8_C(3)
+
 typedef enum {
     PATRIOT63_DEVICE_IDLE = 0,
     PATRIOT63_DEVICE_ACTIVE = 1
@@ -65,6 +72,15 @@ typedef struct {
     int16_t right_x;
     int16_t right_y;
 } patriot63_report;
+
+typedef struct {
+    uint8_t controller_mode;
+    uint8_t timeout_preset;
+    bool logging_enabled;
+    bool tv_uhd;
+    uint8_t boot_display;
+    bool auto_switch;
+} patriot63_settings;
 
 typedef enum {
     PATRIOT63_INPUT_NONE = 0,
@@ -137,6 +153,23 @@ bool patriot63_parse_report(
     size_t packet_length,
     size_t endpoint_capacity,
     patriot63_report *report);
+
+/*
+ * Conservative defaults: controller disabled, rEFInd timeout unchanged,
+ * logging enabled, Full HD preference, firmware-selected display and no
+ * automatic display switching.
+ */
+void patriot63_settings_set_defaults(patriot63_settings *settings);
+
+/*
+ * Parse the exact eight-byte Patriot 6.3 CFG format. Invalid, truncated,
+ * oversized or unknown-version data returns false and leaves conservative
+ * defaults in the output structure.
+ */
+bool patriot63_parse_settings(
+    const uint8_t *data,
+    size_t data_length,
+    patriot63_settings *settings);
 
 void patriot63_input_mapper_reset(patriot63_input_mapper *mapper);
 
