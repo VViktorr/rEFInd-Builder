@@ -51,6 +51,43 @@ def insert_after_line_containing(text: str, marker: str, inserted_lines: list[st
     return "".join(lines)
 
 
+def replace_line_with(text: str, marker: str, replacement_lines: list[str], label: str) -> str:
+    lines = text.splitlines(keepends=True)
+    matches = [index for index, line in enumerate(lines) if marker in line]
+    if len(matches) != 1:
+        fail(f"expected exactly one {label} line, found {len(matches)}")
+    index = matches[0]
+    indent = lines[index][: len(lines[index]) - len(lines[index].lstrip(" \t"))]
+    newline = "\r\n" if lines[index].endswith("\r\n") else "\n"
+    lines[index:index + 1] = [indent + item + newline for item in replacement_lines]
+    return "".join(lines)
+
+
+def insert_after_following_line(
+    text: str,
+    after_marker: str,
+    line_marker: str,
+    inserted_lines: list[str],
+    label: str,
+) -> str:
+    lines = text.splitlines(keepends=True)
+    starts = [index for index, line in enumerate(lines) if after_marker in line]
+    if len(starts) != 1:
+        fail(f"expected exactly one {label} context line, found {len(starts)}")
+    start = starts[0]
+    matches = [
+        index for index in range(start + 1, len(lines))
+        if line_marker in lines[index]
+    ]
+    if not matches:
+        fail(f"could not find {label} insertion line")
+    index = matches[0]
+    indent = lines[index][: len(lines[index]) - len(lines[index].lstrip(" \t"))]
+    newline = "\r\n" if lines[index].endswith("\r\n") else "\n"
+    lines[index + 1:index + 1] = [indent + item + newline for item in inserted_lines]
+    return "".join(lines)
+
+
 def main() -> None:
     lock_path = ROOT / "third_party" / "refind.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -112,80 +149,65 @@ def main() -> None:
         "RunGenericMenu initialization",
     )
 
-    block = replace_once(
+    block = replace_line_with(
         block,
-        "        if (Screen->TimeoutSeconds == -1) {\n",
-        "        if (Screen->TimeoutSeconds == -1 && !Patriot63ControllerEnabled) {\n",
+        "if (Screen->TimeoutSeconds == -1)",
+        ["if (Screen->TimeoutSeconds == -1 && !Patriot63ControllerEnabled) {"],
         "blank-screen wait guard",
     )
 
-    poll_anchor = (
-        "            // read key press or pointer event (and wait for them if applicable)\n"
-        "            if (PointerEnabled) {\n"
-        "                PointerStatus = pdUpdateState();\n"
-        "            }\n"
-        "            Status = refit_call2_wrapper(ST->ConIn->ReadKeyStroke, ST->ConIn, &key);\n"
-        "            if (Status == EFI_SUCCESS) {\n"
-    )
-    poll_replacement = (
-        "            // read key press or pointer event (and wait for them if applicable)\n"
-        "            if (PointerEnabled) {\n"
-        "                PointerStatus = pdUpdateState();\n"
-        "            }\n"
-        "            Status = refit_call2_wrapper(ST->ConIn->ReadKeyStroke, ST->ConIn, &key);\n"
-        "            if (Status != EFI_SUCCESS && PointerStatus != EFI_SUCCESS &&\n"
-        "                Patriot63ControllerEnabled && Patriot63Poll(&key)) {\n"
-        "                Status = EFI_SUCCESS;\n"
-        "            }\n"
-        "            if (Status == EFI_SUCCESS) {\n"
-    )
-    block = replace_once(block, poll_anchor, poll_replacement, "main-menu input poll")
-
-    wait_anchor = (
-        "                    UINTN ElapsCount = 1;\n"
-        "\n"
-        "                    UINTN Input = WaitForInput(1000); // 1s Timeout\n"
-        "\n"
-        "                    if (Input == INPUT_KEY || Input == INPUT_POINTER) {\n"
-        "                        continue;\n"
-        "                    } else if (Input == INPUT_TIMEOUT) {\n"
-        "                        ElapsCount = 10; // always counted as 1s to end of the timeout\n"
-        "                    }\n"
-    )
-    wait_replacement = (
-        "                    UINTN ElapsCount = Patriot63ControllerEnabled ? 0 : 1;\n"
-        "                    UINTN WaitMilliseconds = Patriot63ControllerEnabled ? 20 : 1000;\n"
-        "                    UINTN Input = WaitForInput(WaitMilliseconds);\n"
-        "\n"
-        "                    if (Input == INPUT_KEY || Input == INPUT_POINTER) {\n"
-        "                        continue;\n"
-        "                    } else if (Input == INPUT_TIMEOUT) {\n"
-        "                        if (Patriot63ControllerEnabled) {\n"
-        "                            Patriot63ElapsedMs += WaitMilliseconds;\n"
-        "                            ElapsCount = Patriot63ElapsedMs / 100;\n"
-        "                            Patriot63ElapsedMs %= 100;\n"
-        "                        } else {\n"
-        "                            ElapsCount = 10;\n"
-        "                        }\n"
-        "                    }\n"
-    )
-    block = replace_once(block, wait_anchor, wait_replacement, "controller-aware timed wait")
-
-    block = replace_once(
+    block = insert_after_following_line(
         block,
-        "                    WaitForInput(0);\n",
-        "                    WaitForInput(Patriot63ControllerEnabled ? 20 : 0);\n",
+        "read key press or pointer event",
+        "ReadKeyStroke, ST->ConIn, &key",
+        [
+            "if (Status != EFI_SUCCESS && PointerStatus != EFI_SUCCESS &&",
+            "    Patriot63ControllerEnabled && Patriot63Poll(&key)) {",
+            "    Status = EFI_SUCCESS;",
+            "}",
+        ],
+        "main-menu input poll",
+    )
+
+    block = replace_line_with(
+        block,
+        "UINTN ElapsCount = 1;",
+        ["UINTN ElapsCount = Patriot63ControllerEnabled ? 0 : 1;"],
+        "controller-aware timer accumulator",
+    )
+    block = replace_line_with(
+        block,
+        "UINTN Input = WaitForInput(1000);",
+        [
+            "UINTN WaitMilliseconds = Patriot63ControllerEnabled ? 20 : 1000;",
+            "UINTN Input = WaitForInput(WaitMilliseconds);",
+        ],
+        "controller-aware timed wait",
+    )
+    block = replace_line_with(
+        block,
+        "ElapsCount = 10;",
+        [
+            "if (Patriot63ControllerEnabled) {",
+            "    Patriot63ElapsedMs += WaitMilliseconds;",
+            "    ElapsCount = Patriot63ElapsedMs / 100;",
+            "    Patriot63ElapsedMs %= 100;",
+            "} else {",
+            "    ElapsCount = 10;",
+            "}",
+        ],
+        "controller-aware elapsed time",
+    )
+    block = replace_line_with(
+        block,
+        "WaitForInput(0);",
+        ["WaitForInput(Patriot63ControllerEnabled ? 20 : 0);"],
         "controller-aware indefinite wait",
     )
-
-    block = replace_once(
+    block = insert_after_line_containing(
         block,
-        "        LOG(3, LOG_LINE_NORMAL, L\"Returning %d from RunGenericMenu()\", MenuExit);\n"
-        "        return MenuExit;\n",
-        "        LOG(3, LOG_LINE_NORMAL, L\"Returning %d from RunGenericMenu()\", MenuExit);\n"
-        "        if (Patriot63MainMenu)\n"
-        "            Patriot63End();\n"
-        "        return MenuExit;\n",
+        "Returning %d from RunGenericMenu()",
+        ["if (Patriot63MainMenu)", "    Patriot63End();"],
         "RunGenericMenu cleanup",
     )
 
