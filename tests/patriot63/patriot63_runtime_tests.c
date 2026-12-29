@@ -287,6 +287,96 @@ static void test_report_parser(void)
           !patriot63_parse_report(packet, 20, 32, NULL));
 }
 
+static bool settings_are_defaults(const patriot63_settings *settings)
+{
+    return settings->controller_mode == 0 &&
+           settings->timeout_preset == 0 &&
+           settings->logging_enabled &&
+           !settings->tv_uhd &&
+           settings->boot_display == 0 &&
+           !settings->auto_switch;
+}
+
+static void test_settings_parser(void)
+{
+    uint8_t data[PATRIOT63_CONFIG_LENGTH] = { 'P', 60, 6, 5, 1, 1, 3, 1 };
+    patriot63_settings settings;
+
+    patriot63_settings_set_defaults(&settings);
+    CHECK("default controller mode is disabled", settings.controller_mode == 0);
+    CHECK("default timeout leaves refind.conf unchanged", settings.timeout_preset == 0);
+    CHECK("default logging is enabled", settings.logging_enabled);
+    CHECK("default UHD preference is disabled", !settings.tv_uhd);
+    CHECK("default display is firmware-selected", settings.boot_display == 0);
+    CHECK("default automatic display switch is disabled", !settings.auto_switch);
+
+    CHECK("valid eight-byte settings file is parsed",
+          patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("controller mode F6 is decoded", settings.controller_mode == 6);
+    CHECK("60-second timeout preset is decoded", settings.timeout_preset == 5);
+    CHECK("logging flag is decoded", settings.logging_enabled);
+    CHECK("UHD flag is decoded", settings.tv_uhd);
+    CHECK("HDMI UHD boot display is decoded", settings.boot_display == 3);
+    CHECK("automatic display switch flag is decoded", settings.auto_switch);
+
+    patriot63_settings_set_defaults(&settings);
+    CHECK("short settings file is rejected", 
+          !patriot63_parse_settings(data, sizeof(data) - 1, &settings));
+    CHECK("short settings file restores defaults", settings_are_defaults(&settings));
+
+    CHECK("oversized settings file is rejected",
+          !patriot63_parse_settings(data, sizeof(data) + 1, &settings));
+    CHECK("oversized settings file restores defaults", settings_are_defaults(&settings));
+
+    data[1] = 61;
+    CHECK("unknown settings version is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("unknown version restores defaults", settings_are_defaults(&settings));
+    data[1] = PATRIOT63_CONFIG_VERSION;
+
+    data[2] = 7;
+    CHECK("controller mode above F6 is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("invalid controller mode restores defaults", settings_are_defaults(&settings));
+    data[2] = 6;
+
+    data[3] = 6;
+    CHECK("timeout preset above 60 seconds is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("invalid timeout restores defaults", settings_are_defaults(&settings));
+    data[3] = 5;
+
+    data[4] = 2;
+    CHECK("non-boolean logging value is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("invalid logging flag restores defaults", settings_are_defaults(&settings));
+    data[4] = 1;
+
+    data[5] = 2;
+    CHECK("non-boolean UHD value is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("invalid UHD flag restores defaults", settings_are_defaults(&settings));
+    data[5] = 1;
+
+    data[6] = 4;
+    CHECK("boot display above HDMI UHD is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("invalid boot display restores defaults", settings_are_defaults(&settings));
+    data[6] = 3;
+
+    data[7] = 2;
+    CHECK("non-boolean auto-switch value is rejected",
+          !patriot63_parse_settings(data, sizeof(data), &settings));
+    CHECK("invalid auto-switch flag restores defaults", settings_are_defaults(&settings));
+
+    CHECK("null settings data is rejected",
+          !patriot63_parse_settings(NULL, sizeof(data), &settings));
+    CHECK("null settings data restores defaults", settings_are_defaults(&settings));
+    CHECK("null settings output is rejected",
+          !patriot63_parse_settings(data, sizeof(data), NULL));
+    CHECK("null defaults output is safe", (patriot63_settings_set_defaults(NULL), true));
+}
+
 static void test_button_mapping(void)
 {
     static const struct {
@@ -462,6 +552,7 @@ int main(void)
     test_interrupt_in_endpoint();
     test_active_receiver_combination();
     test_report_parser();
+    test_settings_parser();
     test_button_mapping();
     test_button_edges();
     test_left_stick_mapping();
