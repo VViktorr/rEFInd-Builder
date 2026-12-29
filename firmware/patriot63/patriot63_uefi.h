@@ -224,6 +224,7 @@ static BOOLEAN Patriot63Discover(VOID)
 
         if (selected_usb->ControlTransfer == NULL) {
             Patriot63ResetConnection();
+            Patriot63RetryTicks = 25;
             return FALSE;
         }
 
@@ -240,6 +241,7 @@ static BOOLEAN Patriot63Discover(VOID)
 
         if (EFI_ERROR(transfer_status) || transfer_result != 0) {
             Patriot63ResetConnection();
+            Patriot63RetryTicks = 25;
             return FALSE;
         }
     }
@@ -368,6 +370,7 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
 
     if (Patriot63Usb->SyncInterruptTransfer == NULL) {
         Patriot63ResetConnection();
+        Patriot63RetryTicks = 25;
         return FALSE;
     }
 
