@@ -16,10 +16,9 @@ The SHA is also recorded in `refind.lock.json`. Do not replace the pinned gitlin
 The user's separate controller research repository is referenced only as a review source:
 
 - Repository: https://github.com/VViktorr/rEFInd-XInput-Pad
-- Reviewed reference: `release/patriot-6.4`
-- Pinned commit: `1a95cbf82dcfa789384b18643a5d43e91c163a64`
+- Active reviewed reference: Patriot 6.3 at commit `56b7c1710073f49036509554fd760d68bdc91393` (see the lock file below).
 
-That branch describes an experimental Patriot 6.4 build for a specific USB stick and a specific hardware setup. Its README documents 8BitDo Ultimate 2 input, an AMD-specific display/GOP experiment and a target-specific MOK/installer procedure. It is not a generally supported controller driver or a safe generic installer.
+Older Patriot 6.4 notes are historical only and are not the source pinned or built by this branch. Do not combine 6.4 code or assumptions with the active 6.3 reference. Patriot 6.3 is still experimental and hardware-specific, not a generally supported UEFI controller driver.
 
 The Builder must not clone or package this project as if it were the clean upstream bootloader. Porting any code requires:
 1. Reviewing the exact diff against the pinned upstream source.
@@ -61,8 +60,7 @@ from Patriot 6.3 `src/refind-0.14.2/refind/panel54.h`:
 | 7 | Auto-switch on controller activity | `0` off, `1` on |
 
 Windows WMI monitor EDID/connector inventory is correlated with Patriot's
-UEFI GOP and EDID observations. Automatic DP/HDMI switching is suggested only
-only when the exact Patriot 6.3 pair matches across both environments:
+UEFI GOP and EDID observations. Automatic DP/HDMI switching is suggested only when the exact Patriot 6.3 pair matches across both environments:
 `GSM:7715` on DisplayPort and `GSM:C0A0` on HDMI, and each EDID is tied to a
 GOP handle in the UEFI inventory. TV UHD is selected only when the matched
 HDMI EDID reports a 3840×2160 detailed timing and that same GOP handle advertises
