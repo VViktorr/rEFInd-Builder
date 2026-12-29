@@ -74,8 +74,10 @@ def main() -> None:
     )
 
     start = menu.index("UINTN RunGenericMenu(")
-    end_marker = "    } // UINTN RunGenericMenu()"
-    end = menu.index(end_marker, start) + len(end_marker)
+    # Use the next top-level section marker rather than depending on the
+    # upstream's brace-comment whitespace.
+    end_marker = "// text-mode generic style"
+    end = menu.index(end_marker, start)
     block = menu[start:end]
 
     block = replace_once(
