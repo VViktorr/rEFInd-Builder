@@ -53,10 +53,11 @@ compiled and exercised on Ubuntu without running firmware:
 The runner enables strict compiler warnings plus AddressSanitizer and
 UndefinedBehaviorSanitizer. It tests the documented receiver identities,
 active interface and endpoint descriptor checks, packet framing and field
-decoding, button mapping, stick thresholds, one-shot gestures and neutral
-re-arming. Passing these host tests validates the portable C logic only; it
-does not establish that the module is linked into the EFI application or that
-the target firmware/receiver works.
+decoding, button mapping, stick thresholds, one-shot gestures, neutral
+re-arming and strict parsing of the eight-byte `patriot63.cfg` file with safe
+fallbacks. Passing these host tests validates portable C logic only; it does
+not establish that the module is linked into the EFI application, that UEFI
+file/USB services are connected, or that the target firmware/receiver works.
 
 ## Local profile storage and transfer
 
