@@ -63,6 +63,26 @@ jobs:
       - name: Publish Windows application
         run: dotnet publish .\src\RefindBuilder.App\RefindBuilder.App.csproj --configuration Release --runtime win-x64 --self-contained true --output .\artifacts\rEFInd-Builder-win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 
+      - name: Verify published Windows application layout
+        shell: pwsh
+        run: |
+          $publishRoot = ".\\artifacts\\rEFInd-Builder-win-x64"
+          $required = @(
+            "rEFInd Builder.exe",
+            "refind-assets\\refind.lock.json",
+            "refind-assets\\COPYING.txt",
+            "refind-assets\\icons\\boot_win.png",
+            "refind-assets\\fonts\\liberation-mono-regular-14.png",
+            "refind-assets\\banners\\refind_banner.png",
+            "refind-assets\\themes\\snowy\\refind-snowy.conf"
+          )
+          foreach ($relativePath in $required) {
+            $fullPath = Join-Path $publishRoot $relativePath
+            if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+              throw "Missing published application file: $relativePath"
+            }
+          }
+
       - name: Upload Windows application
         uses: actions/upload-artifact@v4
         with:
