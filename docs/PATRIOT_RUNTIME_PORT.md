@@ -13,10 +13,11 @@ notes or move the pin without reviewing the new source diff.
   docked/idle and 2DC8:310B active XInput) without claiming pre-boot support.
 - Import and correlate Windows inventory with UEFI diagnostic logs.
 - Generate the eight-byte Patriot profile file.
-- Parse the reference XInput packet format in managed code for deterministic
-  host-side tests. The parser checks the 00 14 packet header, endpoint capacity,
-  buttons, triggers and signed little-endian axes. This is a protocol test
-  utility, not a UEFI driver and not proof of hardware compatibility.
+- Parse the reference XInput packet format and map reports to logical menu
+  actions in managed code. Tests cover packet framing, endpoint bounds, button
+  edge detection and priority, signed axes, the 8,500 dead zone, the 15,500
+  activation threshold, one-shot stick gestures and neutral re-arming. This is
+  host-testable logic, not a UEFI driver and not proof of hardware compatibility.
 
 ## Runtime port work still required
 
@@ -29,8 +30,9 @@ pieces in the Builder-owned rEFInd source:
    descriptor (FF/5D/01), interrupt-IN endpoint and packet capacity.
 2. Implement synchronous and asynchronous polling with callback-safe queueing,
    cancellation/generation handling, bounded buffers and reconnect handling.
-3. Validate packet framing before decoding buttons, triggers and signed axes;
-   keep neutral/re-arm and repeat behaviour explicit and testable.
+3. Port the host-tested packet framing and button/stick state machine into
+   firmware-side C. Preserve button edge priority, signed-axis handling,
+   one-shot gestures and neutral re-arming without introducing blocking work.
 4. Integrate the resulting input events with rEFInd's menu input path without
    blocking firmware callbacks or changing keyboard semantics.
 5. Read and validate patriot63.cfg from the package location. Missing,
