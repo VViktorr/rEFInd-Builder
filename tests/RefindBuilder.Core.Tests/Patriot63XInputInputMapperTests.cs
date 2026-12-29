@@ -106,10 +106,11 @@ public sealed class Patriot63XInputInputMapperTests
     {
         var mapper = new Patriot63XInputInputMapper();
 
-        Assert.Equal(Patriot63MenuInput.Enter, mapper.Map(Report(buttons: 0x1000)));
+        Assert.Null(mapper.Map(Report()));
+        Assert.Equal(Patriot63MenuInput.Right, mapper.Map(Report(leftX: 16_000)));
         mapper.Reset();
 
-        Assert.Equal(Patriot63MenuInput.Enter, mapper.Map(Report(buttons: 0x1000)));
+        Assert.Equal(Patriot63MenuInput.Enter, mapper.Map(Report(buttons: 0x1000, leftX: 16_000)));
         Assert.Null(mapper.Map(Report(leftX: 16_000)));
         Assert.Null(mapper.Map(Report()));
         Assert.Equal(Patriot63MenuInput.Right, mapper.Map(Report(leftX: 16_000)));
