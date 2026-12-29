@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Media;
 using RefindBuilder.App.Services;
 using RefindBuilder.App.ViewModels;
 using RefindBuilder.Core.Services;
@@ -28,6 +29,11 @@ public partial class App : Application
         try
         {
             base.OnStartup(e);
+
+            if (IsSmokeTest)
+            {
+                VerifyThemeResources();
+            }
 
             var profileValidator = new BootProfileValidator();
             IHardwareProbe hardwareProbe = new WindowsHardwareProbe();
@@ -76,6 +82,39 @@ public partial class App : Application
             }
 
             Shutdown(-1);
+        }
+    }
+
+    private void VerifyThemeResources()
+    {
+        AssertThemeBrush(SystemColors.WindowBrushKey, Color.FromRgb(0x22, 0x28, 0x34));
+        AssertThemeBrush(SystemColors.WindowTextBrushKey, Color.FromRgb(0xF1, 0xF3, 0xF8));
+        AssertThemeBrush(SystemColors.ControlBrushKey, Color.FromRgb(0x1A, 0x1E, 0x26));
+        AssertThemeBrush(SystemColors.ControlTextBrushKey, Color.FromRgb(0xF1, 0xF3, 0xF8));
+        AssertThemeBrush(SystemColors.HighlightBrushKey, Color.FromRgb(0x34, 0x3D, 0x55));
+        AssertThemeBrush(SystemColors.HighlightTextBrushKey, Color.FromRgb(0xFF, 0xFF, 0xFF));
+
+        foreach (var targetType in new[]
+        {
+            typeof(TextBlock), typeof(Label), typeof(Button), typeof(TextBox),
+            typeof(ComboBox), typeof(ComboBoxItem), typeof(CheckBox),
+            typeof(RadioButton), typeof(ToolTip)
+        })
+        {
+            if (Resources[targetType] is not Style)
+            {
+                throw new InvalidOperationException(
+                    $"The dark-theme style for {targetType.Name} was not loaded.");
+            }
+        }
+    }
+
+    private void AssertThemeBrush(object resourceKey, Color expectedColor)
+    {
+        if (Resources[resourceKey] is not SolidColorBrush brush || brush.Color != expectedColor)
+        {
+            throw new InvalidOperationException(
+                $"The dark-theme resource {resourceKey} is missing or has an unexpected color.");
         }
     }
 
