@@ -92,8 +92,8 @@ def main() -> None:
 
     block = replace_once(
         block,
-        "        MenuExit = 0;\n",
-        "        MenuExit = 0;\n"
+        "        LOG(2, LOG_LINE_NORMAL, L\"Running menu screen: '%s'\", Screen->Title);\n",
+        "        LOG(2, LOG_LINE_NORMAL, L\"Running menu screen: '%s'\", Screen->Title);\n"
         "        if (Patriot63MainMenu && Screen->TimeoutSeconds != -1)\n"
         "            Patriot63ControllerEnabled = Patriot63Begin();\n",
         "RunGenericMenu initialization",
@@ -107,6 +107,10 @@ def main() -> None:
     )
 
     poll_anchor = (
+        "            // read key press or pointer event (and wait for them if applicable)\n"
+        "            if (PointerEnabled) {\n"
+        "                PointerStatus = pdUpdateState();\n"
+        "            }\n"
         "            Status = refit_call2_wrapper(ST->ConIn->ReadKeyStroke, ST->ConIn, &key);\n"
         "            if (Status == EFI_SUCCESS) {\n"
     )
