@@ -71,3 +71,12 @@ The generated file is packaged beside the EFI image. It is not consumed by
 the clean upstream rEFInd binary currently built by the Builder; native XInput,
 GOP switching and Patriot preference loading still require the separate
 runtime port and hardware validation.
+
+A Builder-owned portable C protocol layer now lives under
+`firmware/patriot63/`. It validates the documented receiver, active interface,
+interrupt-IN endpoint and report framing, and provides the tested menu-input
+state mapper. Its host tests run with AddressSanitizer and UndefinedBehaviorSanitizer.
+It is intentionally not linked into the clean upstream EFI yet: UEFI USB
+protocol binding, synchronous/asynchronous I/O, callback cancellation,
+reconnection, configuration loading and rEFInd menu dispatch remain separate
+integration work.
