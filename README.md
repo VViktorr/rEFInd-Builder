@@ -22,6 +22,7 @@ Implemented in this branch:
 - Windows/UEFI dual-source display analysis: Windows WMI inventory reads monitor EDID identity, active state and DP/HDMI output technology; Patriot logs contribute GOP handles, advertised resolutions, EDID IDs and mirror BLT outcomes. The app correlates exact manufacturer/product IDs and only recommends DP↔HDMI auto-switch when at least two displays match across both sources.
 - Patriot 6.3 profile editor persists controller mode F1–F6, timeout preset, logging, boot display, TV FHD/UHD preference and pad-activity auto-switch. Neutral/safe defaults are used until matching Windows and UEFI evidence is available. Packaging emits the exact eight-byte `EFI/refind/patriot63.cfg` format documented by Patriot `panel54.h`; the generic upstream EFI does not consume this file until the Patriot runtime port is integrated.
 - Separate Linux CI job runs Patriot 6.3 protocol tests and builds its reference EFI as a separate artifact; it is not silently substituted for the generic upstream rEFInd build.
+- Managed host-side Patriot 6.3 XInput packet parser with tests for framing, endpoint bounds, button/trigger fields and signed little-endian axes. This validates packet decoding only; it is not yet a UEFI runtime driver.
 - Core and infrastructure unit tests, plus Windows GitHub Actions build/test workflow.
 - Controller evidence selection now uses an explicit priority; manual selection is rejected as catalog evidence and cannot override hardware-test records.
 
