@@ -246,7 +246,7 @@
                                                   Foreground="{StaticResource TextBrush}"/>
                                         <TextBlock Text="Tryb AUTO w Patriot nadal wymaga testu kontrolera. Automatyczne przełączanie ekranu nie oznacza klonowania obrazu."
                                                    Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                                        <TextBlock Text="Uwaga: bieżący czysty obraz upstream rEFInd nie odczytuje jeszcze patriot63.cfg. Profil jest już generowany i dołączany do ZIP; aktywacja XInput oraz przełączania DP/HDMI wymaga zakończenia portu runtime Patriot do własnego EFI Buildera."
+                                        <TextBlock Text="Uwaga: standardowy ZIP Buildera nadal używa czystego upstream rEFInd. Osobny eksperymentalny obraz Patriot 6.3 obsługuje obecnie tylko synchroniczne F1–F4 w menu; F5/F6, UHD, wybór DP/HDMI i auto-switch nie są aktywne. Ten wariant nie jest jeszcze dostępny w normalnym kreatorze ZIP i nie był testowany na fizycznym sprzęcie."
                                                    Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                     </StackPanel>
                                 </Grid>
