@@ -143,7 +143,7 @@ def main() -> None:
         block,
         "Running menu screen:",
         [
-            "if (Patriot63MainMenu && Screen->TimeoutSeconds != -1)",
+            "if (Patriot63MainMenu)",
             "    Patriot63ControllerEnabled = Patriot63Begin();",
         ],
         "RunGenericMenu initialization",
