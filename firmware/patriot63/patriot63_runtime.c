@@ -30,6 +30,18 @@ static uint16_t read_le16(const uint8_t *bytes)
     return (uint16_t)((uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8));
 }
 
+static int16_t read_le_i16(const uint8_t *bytes)
+{
+    const uint16_t raw = read_le16(bytes);
+    int32_t value = (int32_t)raw;
+
+    if ((raw & UINT16_C(0x8000)) != 0) {
+        value -= INT32_C(65536);
+    }
+
+    return (int16_t)value;
+}
+
 static int32_t absolute_axis(int16_t value)
 {
     const int32_t widened = (int32_t)value;
@@ -116,7 +128,7 @@ bool patriot63_find_interrupt_in_endpoint(
     patriot63_interrupt_endpoint *endpoint)
 {
     size_t offset = 0;
-    uint8_t endpoint_count = 0;
+    size_t endpoint_count = 0;
     bool found = false;
     patriot63_interrupt_endpoint candidate = { 0, 0 };
 
@@ -261,10 +273,10 @@ bool patriot63_parse_report(
     parsed.buttons = read_le16(&packet[2]);
     parsed.left_trigger = packet[4];
     parsed.right_trigger = packet[5];
-    parsed.left_x = (int16_t)read_le16(&packet[6]);
-    parsed.left_y = (int16_t)read_le16(&packet[8]);
-    parsed.right_x = (int16_t)read_le16(&packet[10]);
-    parsed.right_y = (int16_t)read_le16(&packet[12]);
+    parsed.left_x = read_le_i16(&packet[6]);
+    parsed.left_y = read_le_i16(&packet[8]);
+    parsed.right_x = read_le_i16(&packet[10]);
+    parsed.right_y = read_le_i16(&packet[12]);
 
     *report = parsed;
     return true;
