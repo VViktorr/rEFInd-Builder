@@ -71,14 +71,14 @@ static BOOLEAN Patriot63LoadSettings(VOID)
         return FALSE;
     }
 
-    status = refit_call5_wrapper(
-        SelfDir->Open, SelfDir, &file, L"patriot63.cfg", EFI_FILE_MODE_READ, 0);
+    status = uefi_call_wrapper(
+        SelfDir->Open, 5, SelfDir, &file, L"patriot63.cfg", EFI_FILE_MODE_READ, 0);
     if (EFI_ERROR(status) || file == NULL) {
         return FALSE;
     }
 
-    status = refit_call3_wrapper(file->Read, file, &size, bytes);
-    refit_call1_wrapper(file->Close, file);
+    status = uefi_call_wrapper(file->Read, 3, file, &size, bytes);
+    uefi_call_wrapper(file->Close, 1, file);
 
     if (EFI_ERROR(status) ||
         size != PATRIOT63_CONFIG_LENGTH ||
@@ -119,8 +119,8 @@ static BOOLEAN Patriot63ReadCandidate(
     endpoint_out->address = 0;
     endpoint_out->max_packet_size = 0;
 
-    status = refit_call3_wrapper(
-        BS->HandleProtocol, handle, &Patriot63UsbIoGuid, (VOID **)&usb);
+    status = uefi_call_wrapper(
+        BS->HandleProtocol, 3, handle, &Patriot63UsbIoGuid, (VOID **)&usb);
     if (EFI_ERROR(status) || usb == NULL ||
         usb->GetDeviceDescriptor == NULL ||
         usb->GetInterfaceDescriptor == NULL ||
@@ -128,8 +128,8 @@ static BOOLEAN Patriot63ReadCandidate(
         return FALSE;
     }
 
-    status = refit_call2_wrapper(
-        usb->GetDeviceDescriptor, usb, device_descriptor);
+    status = uefi_call_wrapper(
+        usb->GetDeviceDescriptor, 2, usb, device_descriptor);
     if (EFI_ERROR(status) ||
         !patriot63_parse_device_descriptor(
             device_descriptor, sizeof(device_descriptor), &identity) ||
@@ -137,8 +137,8 @@ static BOOLEAN Patriot63ReadCandidate(
         return FALSE;
     }
 
-    status = refit_call2_wrapper(
-        usb->GetInterfaceDescriptor, usb, interface_descriptor);
+    status = uefi_call_wrapper(
+        usb->GetInterfaceDescriptor, 2, usb, interface_descriptor);
     if (EFI_ERROR(status) ||
         !patriot63_parse_active_interface(
             interface_descriptor, sizeof(interface_descriptor), &interface_info) ||
@@ -147,8 +147,9 @@ static BOOLEAN Patriot63ReadCandidate(
     }
 
     for (index = 0; index < interface_info.endpoint_count; ++index) {
-        status = refit_call3_wrapper(
+        status = uefi_call_wrapper(
             usb->GetEndpointDescriptor,
+            3,
             usb,
             (UINT8)index,
             &endpoint_descriptors[index * 7]);
@@ -181,8 +182,9 @@ static BOOLEAN Patriot63Discover(VOID)
     PATRIOT63_USB_IO *selected_usb = NULL;
     patriot63_interrupt_endpoint selected_endpoint = { 0, 0 };
 
-    status = refit_call5_wrapper(
+    status = uefi_call_wrapper(
         BS->LocateHandleBuffer,
+        5,
         ByProtocol,
         &Patriot63UsbIoGuid,
         NULL,
@@ -205,7 +207,7 @@ static BOOLEAN Patriot63Discover(VOID)
         }
     }
 
-    refit_call1_wrapper(BS->FreePool, handles);
+    uefi_call_wrapper(BS->FreePool, 1, handles);
 
     /* Do not guess when multiple active receivers match the same identity. */
     if (matches != 1 || selected_handle == NULL || selected_usb == NULL) {
@@ -263,8 +265,9 @@ static BOOLEAN Patriot63IsConnected(VOID)
         return FALSE;
     }
 
-    status = refit_call3_wrapper(
+    status = uefi_call_wrapper(
         BS->HandleProtocol,
+        3,
         Patriot63Handle,
         &Patriot63UsbIoGuid,
         (VOID **)&current_usb);
@@ -274,8 +277,8 @@ static BOOLEAN Patriot63IsConnected(VOID)
         return FALSE;
     }
 
-    status = refit_call2_wrapper(
-        current_usb->GetDeviceDescriptor, current_usb, descriptor);
+    status = uefi_call_wrapper(
+        current_usb->GetDeviceDescriptor, 2, current_usb, descriptor);
     return !EFI_ERROR(status) &&
         patriot63_parse_device_descriptor(descriptor, sizeof(descriptor), &identity) &&
         identity.state == PATRIOT63_DEVICE_ACTIVE;
@@ -371,8 +374,9 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
     packet_length = Patriot63EndpointCapacity;
     {
         static const UINTN poll_timeouts[5] = { 0, 3, 3, 25, 100 };
-        transfer_status = refit_call6_wrapper(
+        transfer_status = uefi_call_wrapper(
             Patriot63Usb->SyncInterruptTransfer,
+            6,
             Patriot63Usb,
             Patriot63EndpointAddress,
             packet,
