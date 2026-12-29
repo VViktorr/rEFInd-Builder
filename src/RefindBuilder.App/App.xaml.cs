@@ -10,6 +10,11 @@ namespace RefindBuilder.App;
 
 public partial class App : Application
 {
+    private static bool IsSmokeTest => string.Equals(
+        Environment.GetEnvironmentVariable("REFINDBUILDER_SMOKE_TEST"),
+        "1",
+        StringComparison.Ordinal);
+
     private static readonly string LogPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "rEFIndBuilder",
@@ -61,7 +66,15 @@ public partial class App : Application
         }
         catch (Exception exception)
         {
-            ShowStartupError(exception);
+            if (IsSmokeTest)
+            {
+                WriteStartupLog(exception);
+            }
+            else
+            {
+                ShowStartupError(exception);
+            }
+
             Shutdown(-1);
         }
     }
