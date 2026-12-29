@@ -44,6 +44,10 @@ jobs:
           objcopy --version | head -n 1
           dpkg-query -W -f='gnu-efi=${Version}\n' gnu-efi
 
+      - name: Test Patriot 6.3 portable firmware protocol (ASan/UBSan)
+        shell: bash
+        run: bash tests/patriot63/run.sh
+
       - name: Build rEFInd x64 with GNU-EFI
         shell: bash
         run: |
