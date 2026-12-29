@@ -115,6 +115,10 @@ def main() -> None:
         "            if (Status == EFI_SUCCESS) {\n"
     )
     poll_replacement = (
+        "            // read key press or pointer event (and wait for them if applicable)\n"
+        "            if (PointerEnabled) {\n"
+        "                PointerStatus = pdUpdateState();\n"
+        "            }\n"
         "            Status = refit_call2_wrapper(ST->ConIn->ReadKeyStroke, ST->ConIn, &key);\n"
         "            if (Status != EFI_SUCCESS && PointerStatus != EFI_SUCCESS &&\n"
         "                Patriot63ControllerEnabled && Patriot63Poll(&key)) {\n"
