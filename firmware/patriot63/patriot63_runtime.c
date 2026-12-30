@@ -13,6 +13,7 @@
 #include "patriot63_runtime.h"
 
 #include <limits.h>
+#include <string.h>
 
 #define USB_DESCRIPTOR_TYPE_DEVICE       UINT8_C(1)
 #define USB_DESCRIPTOR_TYPE_INTERFACE    UINT8_C(4)
