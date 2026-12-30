@@ -516,6 +516,9 @@ static BOOLEAN Patriot63ProcessReport(
             packet_length,
             Patriot63EndpointCapacity,
             &report)) {
+        /* A missing/corrupt sample can hide a button-release edge. */
+        patriot63_input_mapper_reset(&Patriot63Mapper);
+        Patriot63WaitingForNeutral = TRUE;
         return FALSE;
     }
 
@@ -567,12 +570,13 @@ static BOOLEAN Patriot63PollAsync(EFI_INPUT_KEY *key)
     while (!found && patriot63_async_queue_pop(&Patriot63AsyncQueue, &sample)) {
         if (sample.transfer_result != 0) {
             ++Patriot63AsyncErrors;
+            patriot63_input_mapper_reset(&Patriot63Mapper);
+            Patriot63WaitingForNeutral = TRUE;
             if (Patriot63AsyncErrors >= 8) {
                 Patriot63ResetConnection();
                 Patriot63RetryTicks = 25;
-                return FALSE;
             }
-            continue;
+            return FALSE;
         }
 
         Patriot63AsyncErrors = 0;
