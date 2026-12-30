@@ -159,6 +159,17 @@ bool patriot63_find_interrupt_in_endpoint(
     patriot63_interrupt_endpoint *endpoint);
 
 /*
+ * Find the Patriot 6.3 LED feedback endpoint: interrupt OUT address 0x05,
+ * with a packet capacity of at least three bytes. It is optional and is never
+ * used for controller input.
+ */
+bool patriot63_find_led_interrupt_out_endpoint(
+    const uint8_t *descriptors,
+    size_t descriptors_length,
+    uint8_t expected_endpoint_count,
+    patriot63_interrupt_endpoint *endpoint);
+
+/*
  * Validate a full candidate. The active PID, interface descriptor and unique
  * interrupt-IN endpoint must all match; idle/docked identity is not active.
  */
