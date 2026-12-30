@@ -77,9 +77,12 @@ upstream rEFInd binary remains unchanged and does not read it. The separate
 experimental Builder-owned EFI variant reads the file beside its own EFI
 application and validates it before enabling synchronous F1-F4 input or
 callback-queued asynchronous F5-F6 input. The bounded queue is host-tested for
-overflow, generations and concurrent producer/consumer ordering. The
-experimental variant does not yet implement GOP switching, TV UHD routing or
-auto-switch behavior, and requires physical firmware/controller validation.
+overflow, generations and concurrent producer/consumer ordering. The runtime
+currently consumes only the controller-mode field; timeout, persistent logging,
+boot-display, UHD and auto-switch settings are not applied. It does not write
+persistent logs to USB/ESP. The experimental variant does not yet implement GOP
+switching, TV UHD routing or auto-switch behavior, and requires physical
+firmware/controller validation.
 
 A Builder-owned portable C protocol layer lives under
 `firmware/patriot63/`. Host tests run with AddressSanitizer and
