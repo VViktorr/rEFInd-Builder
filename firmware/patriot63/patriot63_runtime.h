@@ -196,6 +196,7 @@ bool patriot63_parse_report(
 
 /* Patriot 6.3 treats timeout/not-ready transfer flags as transient no-data. */
 bool patriot63_transfer_result_is_transient(uint32_t transfer_result);
+bool patriot63_mode_uses_led_feedback(uint8_t controller_mode);
 
 /*
  * Conservative defaults: controller disabled, rEFInd timeout unchanged,
