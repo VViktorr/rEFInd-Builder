@@ -16,12 +16,25 @@
  * preserve method offsets; no unknown method is called.
  */
 typedef struct PATRIOT63_USB_IO PATRIOT63_USB_IO;
+typedef EFI_STATUS (EFIAPI *PATRIOT63_USB_ASYNC_CALLBACK)(
+    VOID *data,
+    UINTN data_length,
+    VOID *context,
+    UINT32 transfer_result);
+typedef EFI_STATUS (EFIAPI *PATRIOT63_USB_ASYNC_TRANSFER)(
+    PATRIOT63_USB_IO *,
+    UINT8,
+    BOOLEAN,
+    UINTN,
+    UINTN,
+    PATRIOT63_USB_ASYNC_CALLBACK,
+    VOID *);
 
 struct PATRIOT63_USB_IO {
     EFI_STATUS (EFIAPI *ControlTransfer)(
         PATRIOT63_USB_IO *, VOID *, UINT32, UINT32, VOID *, UINTN, UINT32 *);
     VOID *BulkTransfer;
-    VOID *AsyncInterruptTransfer;
+    PATRIOT63_USB_ASYNC_TRANSFER AsyncInterruptTransfer;
     EFI_STATUS (EFIAPI *SyncInterruptTransfer)(
         PATRIOT63_USB_IO *, UINT8, VOID *, UINTN *, UINTN, UINT32 *);
     VOID *IsochronousTransfer;
@@ -46,14 +59,160 @@ static UINTN Patriot63EndpointCapacity;
 static UINTN Patriot63RetryTicks;
 static BOOLEAN Patriot63WaitingForNeutral;
 static BOOLEAN Patriot63Initialised;
+static BOOLEAN Patriot63AsyncStarted;
+static BOOLEAN Patriot63Blocked;
+static UINTN Patriot63ConnectionCheckTicks;
+static UINT32 Patriot63AsyncGeneration;
+static UINT32 Patriot63CallbacksActive;
+static UINT32 Patriot63AsyncErrors;
+static UINT32 Patriot63DroppedSeen;
+static patriot63_async_queue Patriot63AsyncQueue;
+
+static BOOLEAN Patriot63StopAsync(VOID);
+
+static EFI_STATUS EFIAPI Patriot63AsyncOnData(
+    VOID *data,
+    UINTN data_length,
+    VOID *context,
+    UINT32 transfer_result)
+{
+    UINT32 generation = (UINT32)(UINTN)context;
+
+    __atomic_add_fetch(&Patriot63CallbacksActive, 1, __ATOMIC_ACQ_REL);
+    if (generation == __atomic_load_n(&Patriot63AsyncGeneration, __ATOMIC_ACQUIRE)) {
+        (VOID)patriot63_async_queue_push(
+            &Patriot63AsyncQueue,
+            generation,
+            (const UINT8 *)data,
+            data_length,
+            transfer_result);
+    }
+    __atomic_sub_fetch(&Patriot63CallbacksActive, 1, __ATOMIC_RELEASE);
+    return EFI_SUCCESS;
+}
+
+static BOOLEAN Patriot63StopAsync(VOID)
+{
+    EFI_STATUS status;
+    PATRIOT63_USB_IO *current_usb = NULL;
+    UINT32 generation;
+    UINTN wait_index;
+
+    if (!Patriot63AsyncStarted) {
+        return TRUE;
+    }
+
+    /* Invalidate already queued/in-flight callback data before requesting cancellation. */
+    generation = __atomic_add_fetch(&Patriot63AsyncGeneration, 1, __ATOMIC_ACQ_REL);
+    if (generation == 0) {
+        generation = __atomic_add_fetch(&Patriot63AsyncGeneration, 1, __ATOMIC_ACQ_REL);
+    }
+
+    if (Patriot63Handle == NULL || Patriot63Usb == NULL) {
+        Patriot63Blocked = TRUE;
+        return FALSE;
+    }
+
+    status = uefi_call_wrapper(
+        BS->HandleProtocol,
+        3,
+        Patriot63Handle,
+        &Patriot63UsbIoGuid,
+        (VOID **)&current_usb);
+    if (EFI_ERROR(status) || current_usb == NULL || current_usb != Patriot63Usb ||
+        current_usb->AsyncInterruptTransfer == NULL) {
+        Patriot63Blocked = TRUE;
+        return FALSE;
+    }
+
+    status = uefi_call_wrapper(
+        current_usb->AsyncInterruptTransfer,
+        7,
+        current_usb,
+        Patriot63EndpointAddress,
+        FALSE,
+        0,
+        0,
+        NULL,
+        NULL);
+    if (EFI_ERROR(status) && status != EFI_NOT_FOUND) {
+        Patriot63Blocked = TRUE;
+        return FALSE;
+    }
+
+    /* Cancellation must quiesce the callback before the queue is reused. */
+    for (wait_index = 0; wait_index < 100; ++wait_index) {
+        if (__atomic_load_n(&Patriot63CallbacksActive, __ATOMIC_ACQUIRE) == 0) {
+            break;
+        }
+        (VOID)uefi_call_wrapper(BS->Stall, 1, 1000);
+    }
+
+    if (__atomic_load_n(&Patriot63CallbacksActive, __ATOMIC_ACQUIRE) != 0) {
+        Patriot63Blocked = TRUE;
+        return FALSE;
+    }
+
+    patriot63_async_queue_reset(&Patriot63AsyncQueue, generation);
+    Patriot63AsyncStarted = FALSE;
+    return TRUE;
+}
+
+static BOOLEAN Patriot63StartAsync(VOID)
+{
+    EFI_STATUS status;
+    UINT32 generation;
+    UINTN polling_interval = 4;
+
+    if (Patriot63Usb == NULL || Patriot63Usb->AsyncInterruptTransfer == NULL ||
+        Patriot63Blocked) {
+        return FALSE;
+    }
+
+    generation = __atomic_add_fetch(&Patriot63AsyncGeneration, 1, __ATOMIC_ACQ_REL);
+    if (generation == 0) {
+        generation = __atomic_add_fetch(&Patriot63AsyncGeneration, 1, __ATOMIC_ACQ_REL);
+    }
+
+    patriot63_async_queue_reset(&Patriot63AsyncQueue, generation);
+    Patriot63AsyncErrors = 0;
+    Patriot63DroppedSeen = 0;
+    Patriot63ConnectionCheckTicks = 25;
+    Patriot63AsyncStarted = TRUE;
+
+    status = uefi_call_wrapper(
+        Patriot63Usb->AsyncInterruptTransfer,
+        7,
+        Patriot63Usb,
+        Patriot63EndpointAddress,
+        TRUE,
+        polling_interval,
+        Patriot63EndpointCapacity,
+        Patriot63AsyncOnData,
+        (VOID *)(UINTN)generation);
+
+    if (EFI_ERROR(status)) {
+        /* Some firmware may have partially armed the transfer before failing. */
+        (VOID)Patriot63StopAsync();
+        return FALSE;
+    }
+
+    return TRUE;
+}
 
 static VOID Patriot63ResetConnection(VOID)
 {
+    if (Patriot63AsyncStarted && !Patriot63StopAsync()) {
+        Patriot63Blocked = TRUE;
+        return;
+    }
+
     Patriot63Handle = NULL;
     Patriot63Usb = NULL;
     Patriot63EndpointAddress = 0;
     Patriot63EndpointCapacity = 0;
     Patriot63RetryTicks = 0;
+    Patriot63ConnectionCheckTicks = 0;
     Patriot63WaitingForNeutral = TRUE;
     patriot63_input_mapper_reset(&Patriot63Mapper);
 }
@@ -252,7 +411,15 @@ static BOOLEAN Patriot63Discover(VOID)
     Patriot63EndpointCapacity = selected_endpoint.max_packet_size;
     Patriot63RetryTicks = 0;
     Patriot63WaitingForNeutral = TRUE;
+    Patriot63ConnectionCheckTicks = 25;
     patriot63_input_mapper_reset(&Patriot63Mapper);
+
+    if (Patriot63Settings.controller_mode >= 5 && !Patriot63StartAsync()) {
+        Patriot63ResetConnection();
+        Patriot63RetryTicks = 25;
+        return FALSE;
+    }
+
     return TRUE;
 }
 
@@ -334,7 +501,74 @@ static BOOLEAN Patriot63Enabled(VOID)
 {
     return Patriot63Initialised &&
         Patriot63Settings.controller_mode >= 1 &&
-        Patriot63Settings.controller_mode <= 4;
+        Patriot63Settings.controller_mode <= 6 &&
+        !Patriot63Blocked;
+}
+
+static BOOLEAN Patriot63ProcessReport(
+    const UINT8 *packet,
+    UINTN packet_length,
+    UINT32 transfer_result,
+    EFI_INPUT_KEY *key)
+{
+    patriot63_report report;
+    patriot63_menu_input input;
+
+    if (transfer_result != 0 ||
+        !patriot63_parse_report(
+            packet,
+            packet_length,
+            Patriot63EndpointCapacity,
+            &report)) {
+        return FALSE;
+    }
+
+    if (Patriot63WaitingForNeutral) {
+        const INT32 axis_x = report.left_x < 0 ? -(INT32)report.left_x : (INT32)report.left_x;
+        const INT32 axis_y = report.left_y < 0 ? -(INT32)report.left_y : (INT32)report.left_y;
+
+        if (report.buttons != 0 ||
+            axis_x > PATRIOT63_STICK_DEAD_ZONE ||
+            axis_y > PATRIOT63_STICK_DEAD_ZONE) {
+            return FALSE;
+        }
+
+        Patriot63WaitingForNeutral = FALSE;
+    }
+
+    input = patriot63_map_report(&Patriot63Mapper, &report);
+    return Patriot63ToKey(input, key);
+}
+
+static BOOLEAN Patriot63PollAsync(EFI_INPUT_KEY *key)
+{
+    patriot63_async_sample sample;
+    BOOLEAN found = FALSE;
+    UINT32 dropped;
+
+    dropped = patriot63_async_queue_dropped(&Patriot63AsyncQueue);
+    if (dropped > Patriot63DroppedSeen) {
+        Patriot63AsyncErrors += dropped - Patriot63DroppedSeen;
+        Patriot63DroppedSeen = dropped;
+    }
+
+    while (!found && patriot63_async_queue_pop(&Patriot63AsyncQueue, &sample)) {
+        if (sample.transfer_result != 0) {
+            ++Patriot63AsyncErrors;
+            if (Patriot63AsyncErrors >= 8) {
+                Patriot63ResetConnection();
+                Patriot63RetryTicks = 25;
+                return FALSE;
+            }
+            continue;
+        }
+
+        Patriot63AsyncErrors = 0;
+        found = Patriot63ProcessReport(
+            sample.data, sample.length, sample.transfer_result, key);
+    }
+
+    return found;
 }
 
 static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
@@ -343,8 +577,6 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
     UINTN packet_length;
     UINT32 transfer_result = 0;
     EFI_STATUS transfer_status;
-    patriot63_report report;
-    patriot63_menu_input input;
 
     if (!Patriot63Enabled() || key == NULL) {
         return FALSE;
@@ -360,6 +592,27 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
         Patriot63RetryTicks = 25;
         (VOID)Patriot63Discover();
         return FALSE;
+    }
+
+    if (Patriot63Settings.controller_mode >= 5) {
+        if (!Patriot63AsyncStarted) {
+            Patriot63ResetConnection();
+            Patriot63RetryTicks = 25;
+            return FALSE;
+        }
+
+        if (Patriot63ConnectionCheckTicks > 0) {
+            --Patriot63ConnectionCheckTicks;
+        } else {
+            Patriot63ConnectionCheckTicks = 25;
+            if (!Patriot63IsConnected()) {
+                Patriot63ResetConnection();
+                Patriot63RetryTicks = 25;
+                return FALSE;
+            }
+        }
+
+        return Patriot63PollAsync(key);
     }
 
     if (!Patriot63IsConnected()) {
@@ -388,30 +641,11 @@ static BOOLEAN Patriot63Poll(EFI_INPUT_KEY *key)
             &transfer_result);
     }
 
-    if (EFI_ERROR(transfer_status) || transfer_result != 0 ||
-        !patriot63_parse_report(
-            packet,
-            packet_length,
-            Patriot63EndpointCapacity,
-            &report)) {
+    if (EFI_ERROR(transfer_status)) {
         return FALSE;
     }
 
-    if (Patriot63WaitingForNeutral) {
-        const INT32 axis_x = report.left_x < 0 ? -(INT32)report.left_x : (INT32)report.left_x;
-        const INT32 axis_y = report.left_y < 0 ? -(INT32)report.left_y : (INT32)report.left_y;
-
-        if (report.buttons != 0 ||
-            axis_x > PATRIOT63_STICK_DEAD_ZONE ||
-            axis_y > PATRIOT63_STICK_DEAD_ZONE) {
-            return FALSE;
-        }
-
-        Patriot63WaitingForNeutral = FALSE;
-    }
-
-    input = patriot63_map_report(&Patriot63Mapper, &report);
-    return Patriot63ToKey(input, key);
+    return Patriot63ProcessReport(packet, packet_length, transfer_result, key);
 }
 
 static VOID Patriot63End(VOID)
