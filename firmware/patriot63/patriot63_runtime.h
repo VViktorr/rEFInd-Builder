@@ -41,6 +41,14 @@
 /* TransferResult bits treated as no-data/transient by the Patriot 6.3 poller. */
 #define PATRIOT63_TRANSFER_RESULT_TIMEOUT      UINT32_C(0x40)
 #define PATRIOT63_TRANSFER_RESULT_NOT_READY    UINT32_C(0x10)
+
+#if (PATRIOT63_ASYNC_QUEUE_CAPACITY & (PATRIOT63_ASYNC_QUEUE_CAPACITY - 1U)) != 0
+#error "PATRIOT63_ASYNC_QUEUE_CAPACITY must be a power of two"
+#endif
+
+#if PATRIOT63_ASYNC_SAMPLE_CAPACITY < PATRIOT63_ENDPOINT_MAX_CAPACITY
+#error "PATRIOT63_ASYNC_SAMPLE_CAPACITY must cover the maximum USB endpoint packet"
+#endif
 #define PATRIOT63_CONFIG_MAGIC               ((uint8_t)'P')
 #define PATRIOT63_CONFIG_VERSION             UINT8_C(60)
 #define PATRIOT63_CONTROLLER_MODE_MAX        UINT8_C(6)
