@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "patriot63_runtime.h"
 
+#include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -377,6 +379,191 @@ static void test_settings_parser(void)
     CHECK("null defaults output is safe", (patriot63_settings_set_defaults(NULL), true));
 }
 
+static void test_async_queue_basic(void)
+{
+    patriot63_async_queue queue;
+    patriot63_async_sample sample;
+    const uint8_t bytes[] = { 0x00, 0x14, 0x01, 0x10, 0xAA };
+
+    (void)memset(&queue, 0, sizeof(queue));
+    patriot63_async_queue_reset(&queue, 7);
+
+    CHECK("async queue accepts current-generation sample",
+          patriot63_async_queue_push(&queue, 7, bytes, sizeof(bytes), 0));
+    CHECK("async queue returns the sample",
+          patriot63_async_queue_pop(&queue, &sample));
+    CHECK("async sample length is preserved", sample.length == sizeof(bytes));
+    CHECK("async transfer result is preserved", sample.transfer_result == 0);
+    CHECK("async sample generation is preserved", sample.generation == 7);
+    CHECK("async sample bytes are copied", memcmp(sample.data, bytes, sizeof(bytes)) == 0);
+    CHECK("empty async queue returns no sample",
+          !patriot63_async_queue_pop(&queue, &sample));
+
+    CHECK("stale generation is rejected",
+          !patriot63_async_queue_push(&queue, 6, bytes, sizeof(bytes), 0));
+    CHECK("stale generation does not count as overflow",
+          patriot63_async_queue_dropped(&queue) == 0);
+
+    CHECK("zero-length transfer error sample is allowed",
+          patriot63_async_queue_push(&queue, 7, NULL, 0, UINT32_C(0x40)));
+    CHECK("zero-length transfer error sample is popped",
+          patriot63_async_queue_pop(&queue, &sample));
+    CHECK("zero-length transfer result is retained",
+          sample.length == 0 && sample.transfer_result == UINT32_C(0x40));
+
+    CHECK("oversized async sample is rejected",
+          !patriot63_async_queue_push(
+              &queue, 7, bytes, PATRIOT63_ASYNC_SAMPLE_CAPACITY + 1U, 0));
+    CHECK("oversized sample increments dropped count",
+          patriot63_async_queue_dropped(&queue) == 1);
+    CHECK("null non-empty async sample is rejected",
+          !patriot63_async_queue_push(&queue, 7, NULL, 1, 0));
+    CHECK("null non-empty sample increments dropped count",
+          patriot63_async_queue_dropped(&queue) == 2);
+
+    CHECK("null queue push is rejected",
+          !patriot63_async_queue_push(NULL, 7, bytes, sizeof(bytes), 0));
+    CHECK("null queue pop is rejected",
+          !patriot63_async_queue_pop(NULL, &sample));
+    CHECK("null sample pop is rejected",
+          !patriot63_async_queue_pop(&queue, NULL));
+    CHECK("null queue dropped count is zero",
+          patriot63_async_queue_dropped(NULL) == 0);
+}
+
+static void test_async_queue_overflow_and_reset(void)
+{
+    patriot63_async_queue queue;
+    patriot63_async_sample sample;
+    uint8_t payload = 0;
+    uint32_t index;
+
+    (void)memset(&queue, 0, sizeof(queue));
+    patriot63_async_queue_reset(&queue, 19);
+
+    for (index = 0; index < PATRIOT63_ASYNC_QUEUE_CAPACITY - 1U; ++index) {
+        payload = (uint8_t)index;
+        CHECK("async queue accepts data until one slot remains",
+              patriot63_async_queue_push(&queue, 19, &payload, 1, index));
+    }
+
+    CHECK("async queue refuses to overwrite unread samples",
+          !patriot63_async_queue_push(&queue, 19, &payload, 1, 0));
+    CHECK("async queue reports one overflow",
+          patriot63_async_queue_dropped(&queue) == 1);
+
+    for (index = 0; index < PATRIOT63_ASYNC_QUEUE_CAPACITY - 1U; ++index) {
+        CHECK("queued async sample can be drained",
+              patriot63_async_queue_pop(&queue, &sample));
+        CHECK("queued async sample preserves order",
+              sample.data[0] == (uint8_t)index);
+        CHECK("queued async transfer result preserves order",
+              sample.transfer_result == index);
+    }
+
+    CHECK("queue is empty after drain",
+          !patriot63_async_queue_pop(&queue, &sample));
+    patriot63_async_queue_reset(&queue, 20);
+    CHECK("reset clears overflow count", patriot63_async_queue_dropped(&queue) == 0);
+    CHECK("previous generation cannot publish after reset",
+          !patriot63_async_queue_push(&queue, 19, &payload, 1, 0));
+    CHECK("new generation can publish after reset",
+          patriot63_async_queue_push(&queue, 20, &payload, 1, 0));
+    CHECK("new generation sample is returned",
+          patriot63_async_queue_pop(&queue, &sample));
+    CHECK("reset sample uses new generation", sample.generation == 20);
+}
+
+static void test_async_queue_wraparound(void)
+{
+    patriot63_async_queue queue;
+    patriot63_async_sample sample;
+    uint32_t index;
+
+    (void)memset(&queue, 0, sizeof(queue));
+    patriot63_async_queue_reset(&queue, 3);
+
+    for (index = 0; index < 2048; ++index) {
+        uint8_t value = (uint8_t)index;
+        CHECK("wrapped async queue accepts sample",
+              patriot63_async_queue_push(&queue, 3, &value, 1, index));
+        CHECK("wrapped async queue pops sample",
+              patriot63_async_queue_pop(&queue, &sample));
+        CHECK("wrapped async queue preserves byte",
+              sample.data[0] == value);
+        CHECK("wrapped async queue preserves sequence",
+              sample.transfer_result == index);
+    }
+
+    CHECK("wrapped async queue has no overflow", patriot63_async_queue_dropped(&queue) == 0);
+}
+
+#define ASYNC_STRESS_SAMPLES 10000U
+static patriot63_async_queue AsyncStressQueue;
+static bool AsyncStressValid;
+
+static void *async_stress_producer(void *unused)
+{
+    uint32_t index;
+    (void)unused;
+
+    for (index = 0; index < ASYNC_STRESS_SAMPLES; ++index) {
+        uint8_t payload[4] = {
+            (uint8_t)(index & 0xFFU),
+            (uint8_t)((index >> 8) & 0xFFU),
+            (uint8_t)((index >> 16) & 0xFFU),
+            (uint8_t)((index >> 24) & 0xFFU)
+        };
+
+        while (!patriot63_async_queue_push(
+            &AsyncStressQueue, 42, payload, sizeof(payload), index)) {
+            (void)sched_yield();
+        }
+    }
+
+    return NULL;
+}
+
+static void test_async_queue_concurrent_producer_consumer(void)
+{
+    pthread_t producer;
+    patriot63_async_sample sample;
+    uint32_t expected = 0;
+    int create_status;
+
+    (void)memset(&AsyncStressQueue, 0, sizeof(AsyncStressQueue));
+    patriot63_async_queue_reset(&AsyncStressQueue, 42);
+    AsyncStressValid = true;
+
+    create_status = pthread_create(&producer, NULL, async_stress_producer, NULL);
+    CHECK("async stress producer thread starts", create_status == 0);
+    if (create_status != 0) {
+        return;
+    }
+
+    while (expected < ASYNC_STRESS_SAMPLES) {
+        if (!patriot63_async_queue_pop(&AsyncStressQueue, &sample)) {
+            (void)sched_yield();
+            continue;
+        }
+
+        if (sample.generation != 42 ||
+            sample.length != 4 ||
+            sample.transfer_result != expected ||
+            (uint32_t)sample.data[0] |
+                ((uint32_t)sample.data[1] << 8) |
+                ((uint32_t)sample.data[2] << 16) |
+                ((uint32_t)sample.data[3] << 24) != expected) {
+            AsyncStressValid = false;
+        }
+        ++expected;
+    }
+
+    CHECK("async stress producer thread joins", pthread_join(producer, NULL) == 0);
+    CHECK("concurrent producer and consumer preserve every sample", AsyncStressValid);
+    CHECK("concurrent queue reports no drops", patriot63_async_queue_dropped(&AsyncStressQueue) == 0);
+}
+
 static void test_button_mapping(void)
 {
     static const struct {
@@ -553,6 +740,10 @@ int main(void)
     test_active_receiver_combination();
     test_report_parser();
     test_settings_parser();
+    test_async_queue_basic();
+    test_async_queue_overflow_and_reset();
+    test_async_queue_wraparound();
+    test_async_queue_concurrent_producer_consumer();
     test_button_mapping();
     test_button_edges();
     test_left_stick_mapping();
