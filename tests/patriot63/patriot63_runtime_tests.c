@@ -210,6 +210,63 @@ static void test_interrupt_in_endpoint(void)
           !patriot63_find_interrupt_in_endpoint(descriptors, 7, 1, NULL));
 }
 
+static void test_led_interrupt_out_endpoint(void)
+{
+    uint8_t descriptors[14];
+    patriot63_interrupt_endpoint endpoint;
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 3);
+    make_endpoint(&descriptors[7], 0x81, 0x03, 32);
+
+    CHECK("Patriot LED interrupt-OUT endpoint is found",
+          patriot63_find_led_interrupt_out_endpoint(
+              descriptors, sizeof(descriptors), 2, &endpoint));
+    CHECK("Patriot LED endpoint address is exact 0x05", endpoint.address == 0x05);
+    CHECK("Patriot LED endpoint capacity is returned", endpoint.max_packet_size == 3);
+
+    CHECK("LED endpoint descriptor count mismatch is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(
+              descriptors, sizeof(descriptors), 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x02, 3);
+    CHECK("bulk OUT endpoint is not accepted as LED endpoint",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x01, 0x03, 3);
+    CHECK("different OUT endpoint address is not accepted",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 2);
+    CHECK("undersized LED endpoint is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 65);
+    CHECK("oversized LED endpoint is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 3);
+    descriptors[5] = 1;
+    CHECK("LED endpoint with non-zero high packet-size byte is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 3);
+    descriptors[0] = 6;
+    CHECK("malformed LED endpoint length is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 3);
+    CHECK("truncated LED endpoint is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 6, 1, &endpoint));
+
+    make_endpoint(&descriptors[0], 0x05, 0x03, 3);
+    make_endpoint(&descriptors[7], 0x05, 0x03, 3);
+    CHECK("duplicate LED endpoint address is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 14, 2, &endpoint));
+
+    CHECK("null LED endpoint output is rejected",
+          !patriot63_find_led_interrupt_out_endpoint(descriptors, 7, 1, NULL));
+}
+
 static void test_active_receiver_combination(void)
 {
     uint8_t device[18];
@@ -751,6 +808,7 @@ int main(void)
     test_device_identity();
     test_active_interface();
     test_interrupt_in_endpoint();
+    test_led_interrupt_out_endpoint();
     test_active_receiver_combination();
     test_report_parser();
     test_transfer_result_classification();
