@@ -57,6 +57,9 @@ static EFI_HANDLE Patriot63Handle;
 static PATRIOT63_USB_IO *Patriot63Usb;
 static UINT8 Patriot63EndpointAddress;
 static UINTN Patriot63EndpointCapacity;
+static BOOLEAN Patriot63HasLedEndpoint;
+static UINT8 Patriot63LedEndpointAddress;
+static UINTN Patriot63LedEndpointCapacity;
 static UINTN Patriot63RetryTicks;
 static BOOLEAN Patriot63WaitingForNeutral;
 static BOOLEAN Patriot63Initialised;
@@ -212,6 +215,9 @@ static VOID Patriot63ResetConnection(VOID)
     Patriot63Usb = NULL;
     Patriot63EndpointAddress = 0;
     Patriot63EndpointCapacity = 0;
+    Patriot63HasLedEndpoint = FALSE;
+    Patriot63LedEndpointAddress = 0;
+    Patriot63LedEndpointCapacity = 0;
     Patriot63RetryTicks = 0;
     Patriot63ConnectionCheckTicks = 0;
     Patriot63WaitingForNeutral = TRUE;
@@ -254,7 +260,8 @@ static BOOLEAN Patriot63LoadSettings(VOID)
 static BOOLEAN Patriot63ReadCandidate(
     EFI_HANDLE handle,
     PATRIOT63_USB_IO **usb_out,
-    patriot63_interrupt_endpoint *endpoint_out)
+    patriot63_interrupt_endpoint *endpoint_out,
+    patriot63_interrupt_endpoint *led_endpoint_out)
 {
     PATRIOT63_USB_IO *usb = NULL;
     UINT8 device_descriptor[18];
@@ -266,13 +273,15 @@ static BOOLEAN Patriot63ReadCandidate(
     EFI_STATUS status;
     UINTN index;
 
-    if (usb_out == NULL || endpoint_out == NULL) {
+    if (usb_out == NULL || endpoint_out == NULL || led_endpoint_out == NULL) {
         return FALSE;
     }
 
     *usb_out = NULL;
     endpoint_out->address = 0;
     endpoint_out->max_packet_size = 0;
+    led_endpoint_out->address = 0;
+    led_endpoint_out->max_packet_size = 0;
 
     status = uefi_call_wrapper(
         BS->HandleProtocol, 3, handle, &Patriot63UsbIoGuid, (VOID **)&usb);
@@ -323,7 +332,46 @@ static BOOLEAN Patriot63ReadCandidate(
 
     *usb_out = usb;
     *endpoint_out = endpoint;
+    /* LED output is optional; lack of the reference OUT endpoint does not
+       prevent normal XInput input from working. */
+    (VOID)patriot63_find_led_interrupt_out_endpoint(
+        endpoint_descriptors,
+        (UINTN)interface_info.endpoint_count * 7,
+        interface_info.endpoint_count,
+        led_endpoint_out);
     return TRUE;
+}
+
+static VOID Patriot63SendLedFeedback(VOID)
+{
+    static const UINTN led_modes[] = { 2, 3, 4, 6 };
+    static const UINT8 led_report[3] = { 0x01, 0x03, 0x02 };
+    UINTN index;
+    UINTN report_length = sizeof(led_report);
+    UINT32 transfer_result = 0xffffffff;
+    EFI_STATUS status;
+
+    if (!Patriot63HasLedEndpoint ||
+        Patriot63Usb == NULL ||
+        Patriot63Usb->SyncInterruptTransfer == NULL) {
+        return;
+    }
+
+    for (index = 0; index < sizeof(led_modes) / sizeof(led_modes[0]); ++index) {
+        if (Patriot63Settings.controller_mode == led_modes[index]) {
+            status = uefi_call_wrapper(
+                Patriot63Usb->SyncInterruptTransfer,
+                6,
+                Patriot63Usb,
+                Patriot63LedEndpointAddress,
+                (VOID *)led_report,
+                &report_length,
+                25,
+                &transfer_result);
+            (VOID)status;
+            return;
+        }
+    }
 }
 
 static BOOLEAN Patriot63Discover(VOID)
@@ -336,6 +384,7 @@ static BOOLEAN Patriot63Discover(VOID)
     EFI_HANDLE selected_handle = NULL;
     PATRIOT63_USB_IO *selected_usb = NULL;
     patriot63_interrupt_endpoint selected_endpoint = { 0, 0 };
+    patriot63_interrupt_endpoint selected_led_endpoint = { 0, 0 };
 
     status = uefi_call_wrapper(
         BS->LocateHandleBuffer,
@@ -353,12 +402,18 @@ static BOOLEAN Patriot63Discover(VOID)
     for (index = 0; index < handle_count; ++index) {
         PATRIOT63_USB_IO *candidate_usb = NULL;
         patriot63_interrupt_endpoint candidate_endpoint;
+        patriot63_interrupt_endpoint candidate_led_endpoint;
 
-        if (Patriot63ReadCandidate(handles[index], &candidate_usb, &candidate_endpoint)) {
+        if (Patriot63ReadCandidate(
+                handles[index],
+                &candidate_usb,
+                &candidate_endpoint,
+                &candidate_led_endpoint)) {
             ++matches;
             selected_handle = handles[index];
             selected_usb = candidate_usb;
             selected_endpoint = candidate_endpoint;
+            selected_led_endpoint = candidate_led_endpoint;
         }
     }
 
@@ -405,10 +460,15 @@ static BOOLEAN Patriot63Discover(VOID)
     Patriot63Usb = selected_usb;
     Patriot63EndpointAddress = selected_endpoint.address;
     Patriot63EndpointCapacity = selected_endpoint.max_packet_size;
+    Patriot63HasLedEndpoint = selected_led_endpoint.address == UINT8_C(0x05) &&
+        selected_led_endpoint.max_packet_size >= sizeof(UINT8[3]);
+    Patriot63LedEndpointAddress = selected_led_endpoint.address;
+    Patriot63LedEndpointCapacity = selected_led_endpoint.max_packet_size;
     Patriot63RetryTicks = 0;
     Patriot63WaitingForNeutral = TRUE;
     Patriot63ConnectionCheckTicks = 25;
     patriot63_input_mapper_reset(&Patriot63Mapper);
+    Patriot63SendLedFeedback();
 
     if (Patriot63Settings.controller_mode >= 5 && !Patriot63StartAsync()) {
         Patriot63ResetConnection();
