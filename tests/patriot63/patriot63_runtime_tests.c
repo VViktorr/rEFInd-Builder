@@ -550,10 +550,10 @@ static void test_async_queue_concurrent_producer_consumer(void)
         if (sample.generation != 42 ||
             sample.length != 4 ||
             sample.transfer_result != expected ||
-            (uint32_t)sample.data[0] |
-                ((uint32_t)sample.data[1] << 8) |
-                ((uint32_t)sample.data[2] << 16) |
-                ((uint32_t)sample.data[3] << 24) != expected) {
+            (((uint32_t)sample.data[0]) |
+             ((uint32_t)sample.data[1] << 8) |
+             ((uint32_t)sample.data[2] << 16) |
+             ((uint32_t)sample.data[3] << 24)) != expected) {
             AsyncStressValid = false;
         }
         ++expected;
