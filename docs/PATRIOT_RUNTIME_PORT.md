@@ -86,8 +86,12 @@ this feature is complete or moved into the normal Builder package is:
   and waits a bounded time for callbacks already in flight. If cancellation
   or quiescence cannot be confirmed, controller use is blocked rather than
   reusing queue memory unsafely.
-- The F6 LED feedback effect is not ported. The X-button display toggle, GOP
-  routing, auto-switch and UHD preference are not active in firmware.
+- Optional LED feedback is sent through the separately validated
+  interrupt-OUT endpoint 0x05 using the Patriot three-byte report in modes F2,
+  F3, F4 and F6. If the endpoint is absent, controller input remains enabled
+  and LED feedback is skipped. This path is build-tested only; physical output
+  behavior remains unverified. The X-button display toggle, GOP routing,
+  auto-switch and UHD preference are not active in firmware.
 - The C code is compiled into the experimental image, not into the clean
   generic upstream image. The experimental build is unsigned.
 - Compilation and host queue/protocol tests do not establish that a specific
