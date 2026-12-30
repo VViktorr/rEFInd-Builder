@@ -12,7 +12,7 @@ permissions:
 
 # Keep the latest run for each workflow/branch; older queued builds are obsolete.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
