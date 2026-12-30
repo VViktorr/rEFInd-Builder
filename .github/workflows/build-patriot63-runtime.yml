@@ -55,6 +55,7 @@ jobs:
             echo "installed=false"
             echo "controller_modes=F1-F4 synchronous; F5-F6 callback-queued asynchronous"
             echo "controller_async_F5_F6=enabled-bounded-spsc-queue"
+            echo "controller_led_feedback=optional-endpoint-0x05-modes-F2-F3-F4-F6"
             echo "display_switching=disabled"
             echo "settings_file=patriot63.cfg (validated eight-byte v60)"
             echo "hardware_compatibility=unverified"
