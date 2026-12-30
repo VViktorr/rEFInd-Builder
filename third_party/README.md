@@ -91,6 +91,7 @@ into a disposable checkout of the pinned rEFInd source, reads and validates
 `patriot63.cfg`, discovers a single active receiver, performs synchronous
 interrupt-IN polling and maps input into the main menu. The standard upstream
 EFI is still clean. Async F5/F6 input now uses a bounded callback queue;
-hardware-stack cancellation/reconnect validation, F6 LED feedback, runtime
-diagnostics and GOP/EDID display switching remain future work. The
-experimental artifact is unsigned and hardware compatibility is unverified.
+hardware-stack cancellation/reconnect validation, physical validation of
+the optional LED output endpoint, runtime diagnostics and GOP/EDID display
+switching remain future work. The experimental artifact is unsigned and
+hardware compatibility is unverified.
