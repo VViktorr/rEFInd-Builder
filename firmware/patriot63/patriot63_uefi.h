@@ -342,34 +342,28 @@ static BOOLEAN Patriot63ReadCandidate(
 
 static VOID Patriot63SendLedFeedback(VOID)
 {
-    static const UINTN led_modes[] = { 2, 3, 4, 6 };
     static const UINT8 led_report[3] = { 0x01, 0x03, 0x02 };
-    UINTN index;
     UINTN report_length = sizeof(led_report);
     UINT32 transfer_result = 0xffffffff;
     EFI_STATUS status;
 
-    if (!Patriot63HasLedEndpoint ||
+    if (!patriot63_mode_uses_led_feedback(Patriot63Settings.controller_mode) ||
+        !Patriot63HasLedEndpoint ||
         Patriot63Usb == NULL ||
         Patriot63Usb->SyncInterruptTransfer == NULL) {
         return;
     }
 
-    for (index = 0; index < sizeof(led_modes) / sizeof(led_modes[0]); ++index) {
-        if (Patriot63Settings.controller_mode == led_modes[index]) {
-            status = uefi_call_wrapper(
-                Patriot63Usb->SyncInterruptTransfer,
-                6,
-                Patriot63Usb,
-                Patriot63LedEndpointAddress,
-                (VOID *)led_report,
-                &report_length,
-                25,
-                &transfer_result);
-            (VOID)status;
-            return;
-        }
-    }
+    status = uefi_call_wrapper(
+        Patriot63Usb->SyncInterruptTransfer,
+        6,
+        Patriot63Usb,
+        Patriot63LedEndpointAddress,
+        (VOID *)led_report,
+        &report_length,
+        25,
+        &transfer_result);
+    (VOID)status;
 }
 
 static BOOLEAN Patriot63Discover(VOID)
