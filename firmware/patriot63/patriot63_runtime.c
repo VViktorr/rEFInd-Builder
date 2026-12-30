@@ -283,6 +283,12 @@ bool patriot63_parse_report(
     return true;
 }
 
+bool patriot63_transfer_result_is_transient(uint32_t transfer_result)
+{
+    return transfer_result == PATRIOT63_TRANSFER_RESULT_TIMEOUT ||
+           transfer_result == PATRIOT63_TRANSFER_RESULT_NOT_READY;
+}
+
 void patriot63_async_queue_reset(patriot63_async_queue *queue, uint32_t generation)
 {
     if (queue == NULL) {
