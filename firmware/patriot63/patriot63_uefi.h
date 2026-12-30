@@ -543,8 +543,24 @@ static BOOLEAN Patriot63PollAsync(EFI_INPUT_KEY *key)
 
     dropped = patriot63_async_queue_dropped(&Patriot63AsyncQueue);
     if (dropped > Patriot63DroppedSeen) {
+        UINTN discard_count = PATRIOT63_ASYNC_QUEUE_CAPACITY - 1U;
+
         Patriot63AsyncErrors += dropped - Patriot63DroppedSeen;
         Patriot63DroppedSeen = dropped;
+
+        /* A lost sample may hide a release edge. Drain a bounded batch and require neutral. */
+        while (discard_count > 0 &&
+               patriot63_async_queue_pop(&Patriot63AsyncQueue, &sample)) {
+            --discard_count;
+        }
+        patriot63_input_mapper_reset(&Patriot63Mapper);
+        Patriot63WaitingForNeutral = TRUE;
+
+        if (Patriot63AsyncErrors >= 8) {
+            Patriot63ResetConnection();
+            Patriot63RetryTicks = 25;
+        }
+        return FALSE;
     }
 
     while (!found && patriot63_async_queue_pop(&Patriot63AsyncQueue, &sample)) {
