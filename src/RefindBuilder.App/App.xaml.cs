@@ -13,6 +13,8 @@ namespace RefindBuilder.App;
 
 public partial class App : Application
 {
+    private bool _startupCompleted;
+
     private static bool IsSmokeTest => string.Equals(
         Environment.GetEnvironmentVariable("REFINDBUILDER_SMOKE_TEST"),
         "1",
@@ -76,6 +78,7 @@ public partial class App : Application
             window.Show();
             viewModel.LoadProfilesCommand.Execute(null);
             bindingErrorCapture?.Verify(window);
+            _startupCompleted = true;
         }
         catch (Exception exception)
         {
@@ -128,6 +131,16 @@ public partial class App : Application
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         WriteStartupLog(e.Exception);
+
+        // Startup failures must terminate the process. In smoke-test mode this also
+        // prevents a modal dialog from making a broken build look like a live app.
+        if (IsSmokeTest || !_startupCompleted)
+        {
+            e.Handled = true;
+            Shutdown(-1);
+            return;
+        }
+
         MessageBox.Show(
             $"Aplikacja napotkała nieobsłużony błąd. Szczegóły zapisano w pliku:\n{LogPath}\n\n{e.Exception.Message}",
             "rEFInd Builder — błąd",
