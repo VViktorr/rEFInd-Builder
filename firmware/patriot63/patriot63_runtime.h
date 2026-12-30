@@ -37,6 +37,10 @@
 #define PATRIOT63_CONFIG_LENGTH              8U
 #define PATRIOT63_ASYNC_QUEUE_CAPACITY        32U
 #define PATRIOT63_ASYNC_SAMPLE_CAPACITY       64U
+
+/* TransferResult bits treated as no-data/transient by the Patriot 6.3 poller. */
+#define PATRIOT63_TRANSFER_RESULT_TIMEOUT      UINT32_C(0x40)
+#define PATRIOT63_TRANSFER_RESULT_NOT_READY    UINT32_C(0x10)
 #define PATRIOT63_CONFIG_MAGIC               ((uint8_t)'P')
 #define PATRIOT63_CONFIG_VERSION             UINT8_C(60)
 #define PATRIOT63_CONTROLLER_MODE_MAX        UINT8_C(6)
@@ -170,6 +174,9 @@ bool patriot63_parse_report(
     size_t packet_length,
     size_t endpoint_capacity,
     patriot63_report *report);
+
+/* Patriot 6.3 treats timeout/not-ready transfer flags as transient no-data. */
+bool patriot63_transfer_result_is_transient(uint32_t transfer_result);
 
 /*
  * Conservative defaults: controller disabled, rEFInd timeout unchanged,
