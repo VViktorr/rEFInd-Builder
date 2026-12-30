@@ -55,10 +55,13 @@ UndefinedBehaviorSanitizer. It tests the documented receiver identities,
 active interface and endpoint descriptor checks, packet framing and field
 decoding, button mapping, stick thresholds, one-shot gestures, neutral
 re-arming and strict parsing of the eight-byte `patriot63.cfg` file with safe
-fallbacks. These host tests validate the portable C logic only. A separate
-workflow compiles the module into an experimental x64 EFI with synchronous
-F1-F4 USB input and the read-only settings loader; neither host tests nor a
-successful EFI link prove that the target firmware/receiver works.
+fallbacks. Additional tests exercise the async sample queue's overflow,
+generation handling, wraparound and concurrent producer/consumer ordering.
+These host tests validate portable C logic only. A separate workflow compiles
+the module into an experimental x64 EFI with synchronous F1-F4 and
+callback-queued asynchronous F5-F6 USB input, plus the read-only settings
+loader; neither host tests nor a successful EFI link prove that the target
+firmware/receiver cancellation behavior works.
 
 ## Experimental Patriot 6.3 EFI
 
@@ -72,11 +75,13 @@ and uploads `refind_x64_patriot63_experimental.efi`. The patcher refuses an
 unexpected upstream commit or source layout. It does not update the submodule
 gitlink, the upstream repository or the standard EFI artifact.
 
-The experimental image is unsigned and supports synchronous controller modes
-F1-F4 only. F5/F6 asynchronous input and DP/HDMI display switching are disabled.
-It is not selected by the normal ZIP package builder and has not been tested on
-physical UEFI hardware. Do not treat successful compilation as compatibility
-or Secure Boot validation.
+The experimental image is unsigned and supports synchronous controller
+modes F1-F4 plus callback-queued asynchronous F5-F6 input on the main menu.
+The callback only places samples in a bounded queue; it does not call menu,
+file or graphics services. Cancellation failure blocks further controller
+use. DP/HDMI display switching remains disabled. It is not selected by the
+normal ZIP package builder and has not been tested on physical UEFI hardware.
+Do not treat successful compilation as compatibility or Secure Boot validation.
 
 ## Local profile storage and transfer
 
