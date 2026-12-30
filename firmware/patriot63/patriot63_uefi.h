@@ -59,7 +59,6 @@ static UINT8 Patriot63EndpointAddress;
 static UINTN Patriot63EndpointCapacity;
 static BOOLEAN Patriot63HasLedEndpoint;
 static UINT8 Patriot63LedEndpointAddress;
-static UINTN Patriot63LedEndpointCapacity;
 static UINTN Patriot63RetryTicks;
 static BOOLEAN Patriot63WaitingForNeutral;
 static BOOLEAN Patriot63Initialised;
@@ -217,7 +216,6 @@ static VOID Patriot63ResetConnection(VOID)
     Patriot63EndpointCapacity = 0;
     Patriot63HasLedEndpoint = FALSE;
     Patriot63LedEndpointAddress = 0;
-    Patriot63LedEndpointCapacity = 0;
     Patriot63RetryTicks = 0;
     Patriot63ConnectionCheckTicks = 0;
     Patriot63WaitingForNeutral = TRUE;
@@ -463,7 +461,6 @@ static BOOLEAN Patriot63Discover(VOID)
     Patriot63HasLedEndpoint = selected_led_endpoint.address == UINT8_C(0x05) &&
         selected_led_endpoint.max_packet_size >= sizeof(UINT8[3]);
     Patriot63LedEndpointAddress = selected_led_endpoint.address;
-    Patriot63LedEndpointCapacity = selected_led_endpoint.max_packet_size;
     Patriot63RetryTicks = 0;
     Patriot63WaitingForNeutral = TRUE;
     Patriot63ConnectionCheckTicks = 25;
