@@ -67,7 +67,105 @@ static UINT32 Patriot63AsyncGeneration;
 static UINT32 Patriot63CallbacksActive;
 static UINT32 Patriot63AsyncErrors;
 static UINT32 Patriot63DroppedSeen;
+static UINT32 Patriot63LogSequence;
+static UINTN Patriot63SyncErrorCount;
+static UINTN Patriot63MalformedCount;
+static BOOLEAN Patriot63LogDisabled;
 static patriot63_async_queue Patriot63AsyncQueue;
+
+static BOOLEAN Patriot63LogEvent(
+    const CHAR16 *event,
+    UINTN value1,
+    UINTN value2,
+    UINTN value3)
+{
+    EFI_FILE_PROTOCOL *file = NULL;
+    EFI_TIME time = { 0 };
+    EFI_STATUS status;
+    CHAR16 line[256];
+    UINT8 bytes[512];
+    UINTN characters = 0;
+    UINTN byte_count = 0;
+    UINT64 position = 0;
+
+    if (!Patriot63Settings.logging_enabled ||
+        Patriot63LogDisabled ||
+        SelfDir == NULL ||
+        event == NULL ||
+        Patriot63LogSequence >= 256) {
+        return FALSE;
+    }
+
+    status = uefi_call_wrapper(RT->GetTime, 2, &time, NULL);
+    if (EFI_ERROR(status)) {
+        Patriot63LogDisabled = TRUE;
+        return FALSE;
+    }
+
+    ++Patriot63LogSequence;
+    SPrint(
+        line,
+        sizeof(line),
+        L"%04d-%02d-%02d %02d:%02d:%02d #%d %s %lx %lx %lx\r\n",
+        time.Year,
+        time.Month,
+        time.Day,
+        time.Hour,
+        time.Minute,
+        time.Second,
+        Patriot63LogSequence,
+        event,
+        value1,
+        value2,
+        value3);
+
+    while (characters < (sizeof(line) / sizeof(line[0])) - 1 && line[characters] != 0) {
+        bytes[byte_count++] = line[characters] <= 0x7F ? (UINT8)line[characters] : (UINT8)'?';
+        ++characters;
+    }
+
+    status = uefi_call_wrapper(
+        SelfDir->Open,
+        5,
+        SelfDir,
+        &file,
+        L"patriot63.log",
+        EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE,
+        0);
+    if (EFI_ERROR(status) || file == NULL) {
+        Patriot63LogDisabled = TRUE;
+        return FALSE;
+    }
+
+    status = uefi_call_wrapper(file->SetPosition, 2, file, ~(UINT64)0);
+    if (!EFI_ERROR(status)) {
+        status = uefi_call_wrapper(file->GetPosition, 2, file, &position);
+    }
+
+    if (EFI_ERROR(status) || position > UINT64_C(1048576) - byte_count) {
+        uefi_call_wrapper(file->Close, 1, file);
+        Patriot63LogDisabled = TRUE;
+        return FALSE;
+    }
+
+    {
+        UINTN written = byte_count;
+        status = uefi_call_wrapper(file->Write, 3, file, &written, bytes);
+        if (EFI_ERROR(status) || written != byte_count) {
+            uefi_call_wrapper(file->Close, 1, file);
+            Patriot63LogDisabled = TRUE;
+            return FALSE;
+        }
+    }
+
+    status = uefi_call_wrapper(file->Close, 1, file);
+    if (EFI_ERROR(status)) {
+        Patriot63LogDisabled = TRUE;
+        return FALSE;
+    }
+
+    return TRUE;
+}
 
 static BOOLEAN Patriot63StopAsync(VOID);
 
