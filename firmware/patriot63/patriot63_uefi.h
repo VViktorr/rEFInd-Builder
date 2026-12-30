@@ -66,6 +66,7 @@ static UINTN Patriot63ConnectionCheckTicks;
 static UINT32 Patriot63AsyncGeneration;
 static UINT32 Patriot63CallbacksActive;
 static UINT32 Patriot63AsyncErrors;
+static UINT32 Patriot63AsyncTimeouts;
 static UINT32 Patriot63DroppedSeen;
 static patriot63_async_queue Patriot63AsyncQueue;
 
@@ -177,6 +178,7 @@ static BOOLEAN Patriot63StartAsync(VOID)
 
     patriot63_async_queue_reset(&Patriot63AsyncQueue, generation);
     Patriot63AsyncErrors = 0;
+    Patriot63AsyncTimeouts = 0;
     Patriot63DroppedSeen = 0;
     Patriot63ConnectionCheckTicks = 25;
     Patriot63AsyncStarted = TRUE;
@@ -510,6 +512,10 @@ static BOOLEAN Patriot63ProcessReport(
     patriot63_report report;
     patriot63_menu_input input;
 
+    if (patriot63_transfer_result_is_transient(transfer_result)) {
+        return FALSE;
+    }
+
     if (transfer_result != 0 ||
         !patriot63_parse_report(
             packet,
@@ -568,6 +574,11 @@ static BOOLEAN Patriot63PollAsync(EFI_INPUT_KEY *key)
     }
 
     while (!found && patriot63_async_queue_pop(&Patriot63AsyncQueue, &sample)) {
+        if (patriot63_transfer_result_is_transient(sample.transfer_result)) {
+            ++Patriot63AsyncTimeouts;
+            continue;
+        }
+
         if (sample.transfer_result != 0) {
             ++Patriot63AsyncErrors;
             patriot63_input_mapper_reset(&Patriot63Mapper);
