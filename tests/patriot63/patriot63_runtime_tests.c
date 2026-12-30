@@ -356,6 +356,18 @@ static bool settings_are_defaults(const patriot63_settings *settings)
            !settings->auto_switch;
 }
 
+static void test_led_feedback_mode_selection(void)
+{
+    CHECK("mode F1 does not request LED feedback", !patriot63_mode_uses_led_feedback(1));
+    CHECK("mode F2 requests LED feedback", patriot63_mode_uses_led_feedback(2));
+    CHECK("mode F3 requests LED feedback", patriot63_mode_uses_led_feedback(3));
+    CHECK("mode F4 requests LED feedback", patriot63_mode_uses_led_feedback(4));
+    CHECK("mode F5 does not request LED feedback", !patriot63_mode_uses_led_feedback(5));
+    CHECK("mode F6 requests LED feedback", patriot63_mode_uses_led_feedback(6));
+    CHECK("disabled mode does not request LED feedback", !patriot63_mode_uses_led_feedback(0));
+    CHECK("unknown mode does not request LED feedback", !patriot63_mode_uses_led_feedback(7));
+}
+
 static void test_transfer_result_classification(void)
 {
     CHECK("zero USB transfer result is not transient",
@@ -812,6 +824,7 @@ int main(void)
     test_active_receiver_combination();
     test_report_parser();
     test_transfer_result_classification();
+    test_led_feedback_mode_selection();
     test_settings_parser();
     test_async_queue_basic();
     test_async_queue_overflow_and_reset();
