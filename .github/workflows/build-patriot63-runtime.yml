@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep the latest run for each workflow/branch; older queued builds are obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-patriot63-runtime:
     name: Build experimental x64 EFI (F1-F4 sync, F5-F6 async)
