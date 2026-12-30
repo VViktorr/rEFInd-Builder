@@ -364,6 +364,14 @@ bool patriot63_transfer_result_is_transient(uint32_t transfer_result)
            transfer_result == PATRIOT63_TRANSFER_RESULT_NOT_READY;
 }
 
+bool patriot63_mode_uses_led_feedback(uint8_t controller_mode)
+{
+    return controller_mode == 2 ||
+           controller_mode == 3 ||
+           controller_mode == 4 ||
+           controller_mode == 6;
+}
+
 void patriot63_async_queue_reset(patriot63_async_queue *queue, uint32_t generation)
 {
     if (queue == NULL) {
