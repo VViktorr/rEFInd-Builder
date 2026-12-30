@@ -2,9 +2,10 @@
 /*
  * Builder-owned UEFI adapter for the portable Patriot 6.3 protocol module.
  *
- * Only synchronous modes F1-F4 are enabled here. The asynchronous F5/F6
- * modes stay disabled until a separately reviewed callback queue/cancel path
- * is integrated. Display switching is not implemented by this adapter.
+ * F1-F4 use synchronous interrupt transfers. F5-F6 use a bounded SPSC
+ * sample queue filled by the UEFI callback; the callback performs no menu,
+ * file or graphics work. Cancellation invalidates generations and waits for
+ * in-flight callbacks before queue reuse. Display switching is not implemented.
  */
 #ifndef REFIND_BUILDER_PATRIOT63_UEFI_H
 #define REFIND_BUILDER_PATRIOT63_UEFI_H
