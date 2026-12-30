@@ -299,6 +299,21 @@ static bool settings_are_defaults(const patriot63_settings *settings)
            !settings->auto_switch;
 }
 
+static void test_transfer_result_classification(void)
+{
+    CHECK("zero USB transfer result is not transient",
+          !patriot63_transfer_result_is_transient(0));
+    CHECK("Patriot timeout result is transient",
+          patriot63_transfer_result_is_transient(PATRIOT63_TRANSFER_RESULT_TIMEOUT));
+    CHECK("Patriot not-ready result is transient",
+          patriot63_transfer_result_is_transient(PATRIOT63_TRANSFER_RESULT_NOT_READY));
+    CHECK("unknown USB transfer result is not transient",
+          !patriot63_transfer_result_is_transient(UINT32_C(0x80)));
+    CHECK("combined USB transfer result is not silently treated as transient",
+          !patriot63_transfer_result_is_transient(
+              PATRIOT63_TRANSFER_RESULT_TIMEOUT | PATRIOT63_TRANSFER_RESULT_NOT_READY));
+}
+
 static void test_settings_parser(void)
 {
     uint8_t data[PATRIOT63_CONFIG_LENGTH] = { 'P', 60, 6, 5, 1, 1, 3, 1 };
@@ -738,6 +753,7 @@ int main(void)
     test_interrupt_in_endpoint();
     test_active_receiver_combination();
     test_report_parser();
+    test_transfer_result_classification();
     test_settings_parser();
     test_async_queue_basic();
     test_async_queue_overflow_and_reset();
