@@ -214,8 +214,8 @@ def main() -> None:
     menu = menu[:start] + block + menu[end:]
     menu_path.write_text(menu, encoding="utf-8")
 
-    print(f"Applied experimental Patriot 6.3 sync runtime to pinned rEFInd {actual}")
-    print("Modes: F1-F4 synchronous only; F5-F6 disabled; display switching disabled.")
+    print(f"Applied experimental Patriot 6.3 runtime to pinned rEFInd {actual}")
+    print("Modes: F1-F4 synchronous; F5-F6 callback-queued async; display switching disabled.")
 
 
 if __name__ == "__main__":
