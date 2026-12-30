@@ -12,6 +12,7 @@ cc \
   -fsanitize=address,undefined \
   -fno-omit-frame-pointer \
   -fno-pie -no-pie \
+  -pthread \
   -I"$repo_root/firmware/patriot63" \
   "$repo_root/firmware/patriot63/patriot63_runtime.c" \
   "$repo_root/tests/patriot63/patriot63_runtime_tests.c" \
