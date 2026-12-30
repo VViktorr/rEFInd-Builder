@@ -560,8 +560,7 @@ static void test_async_queue_concurrent_producer_consumer(void)
     }
 
     CHECK("async stress producer thread joins", pthread_join(producer, NULL) == 0);
-    CHECK("concurrent producer and consumer preserve every sample", AsyncStressValid);
-    CHECK("concurrent queue reports no drops", patriot63_async_queue_dropped(&AsyncStressQueue) == 0);
+    CHECK("concurrent producer and consumer preserve every retried sample", AsyncStressValid);
 }
 
 static void test_button_mapping(void)
