@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -68,8 +69,13 @@ public partial class App : Application
             };
 
             MainWindow = window;
+            // A successful process start is not enough: WPF can report binding failures
+            // while controls attach to the view model and the first layout is built.
+            using var bindingErrorCapture = IsSmokeTest ? new WpfBindingErrorCapture() : null;
+
             window.Show();
             viewModel.LoadProfilesCommand.Execute(null);
+            bindingErrorCapture?.Verify(window);
         }
         catch (Exception exception)
         {
@@ -138,6 +144,44 @@ public partial class App : Application
             "rEFInd Builder — błąd uruchamiania",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
+    }
+
+    private sealed class WpfBindingErrorCapture : IDisposable
+    {
+        private readonly TraceSource _source = PresentationTraceSources.DataBindingSource;
+        private readonly SourceLevels _previousLevel;
+        private readonly StringWriter _trace = new();
+        private readonly TextWriterTraceListener _listener;
+
+        public WpfBindingErrorCapture()
+        {
+            _previousLevel = _source.Switch.Level;
+            _listener = new TextWriterTraceListener(_trace);
+            _source.Listeners.Add(_listener);
+            _source.Switch.Level = SourceLevels.Error;
+        }
+
+        public void Verify(Window window)
+        {
+            // Force the initial visual tree to measure and arrange so bindings are evaluated.
+            window.UpdateLayout();
+            _listener.Flush();
+
+            var errors = _trace.ToString();
+            if (!string.IsNullOrWhiteSpace(errors))
+            {
+                throw new InvalidOperationException(
+                    $"WPF binding errors were detected during startup:{Environment.NewLine}{errors}");
+            }
+        }
+
+        public void Dispose()
+        {
+            _source.Listeners.Remove(_listener);
+            _source.Switch.Level = _previousLevel;
+            _listener.Dispose();
+            _trace.Dispose();
+        }
     }
 
     private static void WriteStartupLog(Exception exception)
