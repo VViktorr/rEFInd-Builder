@@ -200,6 +200,81 @@ bool patriot63_find_interrupt_in_endpoint(
     return true;
 }
 
+bool patriot63_find_led_interrupt_out_endpoint(
+    const uint8_t *descriptors,
+    size_t descriptors_length,
+    uint8_t expected_endpoint_count,
+    patriot63_interrupt_endpoint *endpoint)
+{
+    size_t offset = 0;
+    size_t endpoint_count = 0;
+    bool found = false;
+    patriot63_interrupt_endpoint candidate = { 0, 0 };
+
+    if (endpoint == NULL) {
+        return false;
+    }
+
+    endpoint->address = 0;
+    endpoint->max_packet_size = 0;
+
+    if (descriptors == NULL || expected_endpoint_count == 0) {
+        return false;
+    }
+
+    while (offset < descriptors_length) {
+        const size_t remaining = descriptors_length - offset;
+        const uint8_t descriptor_length = descriptors[offset];
+        const uint8_t descriptor_type = remaining >= 2 ? descriptors[offset + 1] : 0;
+
+        if (remaining < 2 || descriptor_length < 2 || descriptor_length > remaining) {
+            return false;
+        }
+
+        if (descriptor_type == USB_DESCRIPTOR_TYPE_INTERFACE) {
+            break;
+        }
+
+        if (descriptor_type == USB_DESCRIPTOR_TYPE_ENDPOINT) {
+            uint8_t address;
+            uint8_t attributes;
+            uint16_t max_packet_size;
+
+            if (descriptor_length != USB_ENDPOINT_DESCRIPTOR_LENGTH) {
+                return false;
+            }
+
+            ++endpoint_count;
+            address = descriptors[offset + 2];
+            attributes = descriptors[offset + 3];
+            max_packet_size = read_le16(&descriptors[offset + 4]);
+
+            if (address == UINT8_C(0x05) &&
+                (attributes & USB_ENDPOINT_TRANSFER_MASK) == USB_ENDPOINT_TRANSFER_INTERRUPT &&
+                descriptors[offset + 5] == 0 &&
+                max_packet_size >= 3 &&
+                max_packet_size <= PATRIOT63_ENDPOINT_MAX_CAPACITY) {
+                if (found) {
+                    return false;
+                }
+
+                candidate.address = address;
+                candidate.max_packet_size = max_packet_size;
+                found = true;
+            }
+        }
+
+        offset += descriptor_length;
+    }
+
+    if (endpoint_count != expected_endpoint_count || !found) {
+        return false;
+    }
+
+    *endpoint = candidate;
+    return true;
+}
+
 bool patriot63_validate_active_receiver(
     const uint8_t *device_descriptor,
     size_t device_descriptor_length,
