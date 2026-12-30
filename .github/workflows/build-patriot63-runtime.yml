@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-patriot63-runtime:
-    name: Build experimental x64 EFI (F1-F4 sync only)
+    name: Build experimental x64 EFI (F1-F4 sync, F5-F6 async)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Builder and pinned rEFInd
@@ -50,11 +50,11 @@ jobs:
           sha256sum artifacts/refind_x64_patriot63_experimental.efi > artifacts/SHA256SUMS.txt
           {
             echo "artifact=refind_x64_patriot63_experimental.efi"
-            echo "variant=experimental-patriot63-sync"
+            echo "variant=experimental-patriot63-sync-async"
             echo "signed=false"
             echo "installed=false"
-            echo "controller_modes=F1-F4 synchronous only"
-            echo "controller_async_F5_F6=disabled"
+            echo "controller_modes=F1-F4 synchronous; F5-F6 callback-queued asynchronous"
+            echo "controller_async_F5_F6=enabled-bounded-spsc-queue"
             echo "display_switching=disabled"
             echo "settings_file=patriot63.cfg (validated eight-byte v60)"
             echo "hardware_compatibility=unverified"
