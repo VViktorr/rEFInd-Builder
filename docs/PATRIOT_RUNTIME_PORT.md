@@ -32,6 +32,10 @@ notes or move the pin without reviewing the new source diff.
   mapping runs in the main rEFInd loop. Generation tokens reject stale callback
   data; cancellation waits up to a bounded interval for in-flight callbacks,
   and failure to confirm cancellation blocks further controller use.
+- The experimental reader currently consumes only the controller-mode byte.
+  Timeout presets, logging, boot display, TV UHD and auto-switch values remain
+  reserved profile settings and are not applied. Persistent log output is
+  disabled so the EFI never writes to USB/ESP.
 - The async queue host tests cover overflow, generation changes, wraparound
   and concurrent producer/consumer ordering. The experimental EFI compiles
   successfully in CI. The standard clean upstream EFI and normal Builder ZIP
@@ -75,6 +79,9 @@ this feature is complete or moved into the normal Builder package is:
   callback feeding a bounded SPSC queue. The callback does no menu/file/graphics
   work. Queue overflow discards stale samples and requires a neutral input
   before the mapper can emit another action.
+- Only the controller-mode setting is active. Timeout, logging, boot-display,
+  UHD and auto-switch fields are parsed but not applied. The runtime does not
+  persist logs because it must not write to the EFI/USB volume.
 - Cancellation invalidates the callback generation, requests transfer stop
   and waits a bounded time for callbacks already in flight. If cancellation
   or quiescence cannot be confirmed, controller use is blocked rather than
