@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "components": {
+    "refind": {
+      "kind": "git-submodule",
+      "repository": "https://git.code.sf.net/p/refind/code",
+      "browseUrl": "https://sourceforge.net/p/refind/code/ci/cf542da4459ff18535b0ae3a7910af032834e469/tree/",
+      "path": "third_party/refind",
+      "commit": "cf542da4459ff18535b0ae3a7910af032834e469",
+      "version": "0.14.2-plus-upstream-master",
+      "commitDate": "2026-01-07"
+    },
+    "controllerResearch": {
+      "kind": "reference-only",
+      "repository": "https://github.com/VViktorr/rEFInd-XInput-Pad",
+      "ref": "main",
+      "commit": "56b7c1710073f49036509554fd760d68bdc91393",
+      "version": "Patriot 6.3",
+      "integrationStatus": "catalogued-reference",
+      "reason": "Pinned reference for the 8BitDo Ultimate 2 XInput receiver protocol, UEFI input mapping, sync/async polling, left-stick handling and diagnostics. Hardware-specific display switching and installer logic are not imported."
+    }
+  }
+}

@@ -1,0 +1,122 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+
+# Keep the latest run for each workflow/branch; older queued builds are obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Verify pinned rEFInd source
+        shell: pwsh
+        run: |
+          $lock = Get-Content .\third_party\refind.lock.json -Raw | ConvertFrom-Json
+          $expected = $lock.components.refind.commit
+          $actual = (git -C .\third_party\refind rev-parse HEAD).Trim()
+          if ($actual -ne $expected) {
+            throw "rEFInd source pin mismatch. Expected $expected but found $actual"
+          }
+
+      - name: Restore
+        run: dotnet restore .\RefindBuilder.sln
+
+      - name: Build
+        run: dotnet build .\RefindBuilder.sln --configuration Release --no-restore
+
+      - name: Verify packaged upstream assets are copied
+        shell: pwsh
+        run: |
+          $assetRoot = ".\src\RefindBuilder.App\bin\Release\net10.0-windows\refind-assets"
+          $required = @(
+            "refind.lock.json",
+            "COPYING.txt",
+            "LICENSE.txt",
+            "CREDITS.txt",
+            "README.txt",
+            "icons\boot_win.png",
+            "fonts\liberation-mono-regular-14.png",
+            "banners\refind_banner.png",
+            "themes\snowy\refind-snowy.conf",
+            "themes\snowy\snowy\banner-snowy.png"
+          )
+          foreach ($relativePath in $required) {
+            $fullPath = Join-Path $assetRoot $relativePath
+            if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+              throw "Missing rEFInd package asset in app output: $relativePath"
+            }
+          }
+
+      - name: Publish Windows application
+        run: dotnet publish .\src\RefindBuilder.App\RefindBuilder.App.csproj --configuration Release --runtime win-x64 --self-contained true --output .\artifacts\rEFInd-Builder-win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Verify published Windows application layout
+        shell: pwsh
+        run: |
+          $publishRoot = ".\\artifacts\\rEFInd-Builder-win-x64"
+          $required = @(
+            "rEFInd Builder.exe",
+            "refind-assets\\refind.lock.json",
+            "refind-assets\\COPYING.txt",
+            "refind-assets\\icons\\boot_win.png",
+            "refind-assets\\fonts\\liberation-mono-regular-14.png",
+            "refind-assets\\banners\\refind_banner.png",
+            "refind-assets\\themes\\snowy\\refind-snowy.conf"
+          )
+          foreach ($relativePath in $required) {
+            $fullPath = Join-Path $publishRoot $relativePath
+            if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+              throw "Missing published application file: $relativePath"
+            }
+          }
+
+      - name: Smoke-test published WPF application startup
+        shell: pwsh
+        run: |
+          $publishRoot = Resolve-Path ".\\artifacts\\rEFInd-Builder-win-x64"
+          $exe = Join-Path $publishRoot "rEFInd Builder.exe"
+          $log = Join-Path $env:LOCALAPPDATA "rEFIndBuilder\\Logs\\startup.log"
+          if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
+          $env:REFINDBUILDER_SMOKE_TEST = "1"
+          $process = Start-Process -FilePath $exe -WorkingDirectory $publishRoot -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            $process.Refresh()
+            if ($process.HasExited) {
+              $details = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Raw } else { "No startup log was produced." }
+              throw "rEFInd Builder exited during startup (code $($process.ExitCode)). $details"
+            }
+            Write-Host "WPF process remained alive for 10 seconds after startup."
+          }
+          finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: rEFInd-Builder-win-x64
+          path: .\artifacts\rEFInd-Builder-win-x64\
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Test
+        run: dotnet test .\RefindBuilder.sln --configuration Release --no-build

@@ -1,0 +1,106 @@
+name: Build rEFInd EFI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+
+permissions:
+  contents: read
+
+# Keep the latest run for each workflow/branch; older queued builds are obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-refind-x64:
+    name: Build pinned rEFInd x64 (unsigned)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout with pinned upstream source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify pinned rEFInd source
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(python3 -c 'import json; print(json.load(open("third_party/refind.lock.json"))["components"]["refind"]["commit"])')"
+          actual="$(git -C third_party/refind rev-parse HEAD)"
+          echo "Expected rEFInd: $expected"
+          echo "Actual rEFInd:   $actual"
+          test "$actual" = "$expected"
+
+      - name: Install GNU-EFI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential binutils gnu-efi python3
+
+      - name: Record toolchain versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcc --version | head -n 1
+          make --version | head -n 1
+          objcopy --version | head -n 1
+          dpkg-query -W -f='gnu-efi=${Version}\n' gnu-efi
+
+      - name: Test Patriot 6.3 portable firmware protocol (ASan/UBSan)
+        shell: bash
+        run: bash tests/patriot63/run.sh
+
+      - name: Build rEFInd x64 with GNU-EFI
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C third_party/refind clean
+          make -C third_party/refind gnuefi
+          make -C third_party/refind fs
+          test -s third_party/refind/refind/refind_x64.efi
+          test -d third_party/refind/drivers_x64
+          find third_party/refind/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' -print -quit | grep -q .
+          while IFS= read -r driver; do
+            file "$driver"
+            file "$driver" | grep -Eq "PE32\+ executable.*x86-64"
+            objdump -h "$driver" | grep -q "[.]sbat"
+          done < <(find third_party/refind/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' | sort)
+          file third_party/refind/refind/refind_x64.efi
+          file third_party/refind/refind/refind_x64.efi | grep -q "PE32+ executable (EFI application) x86-64"
+          objdump -h third_party/refind/refind/refind_x64.efi
+          objdump -h third_party/refind/refind/refind_x64.efi | grep -q "[.]sbat"
+
+      - name: Create build report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp third_party/refind/refind/refind_x64.efi artifacts/refind_x64.efi
+          cp -a third_party/refind/drivers_x64 artifacts/drivers_x64
+          cp -a third_party/refind/fonts artifacts/fonts
+          cp -a third_party/refind/banners artifacts/banners
+          cp third_party/refind/filesystems/LICENSE*txt artifacts/drivers_x64/
+          sha256sum artifacts/refind_x64.efi artifacts/drivers_x64/*_x64.efi > artifacts/SHA256SUMS.txt
+          {
+            echo "artifact=refind_x64.efi"
+            echo "signed=false"
+            echo "installed=false"
+            echo "upstream_commit=$(git -C third_party/refind rev-parse HEAD)"
+            echo "builder_commit=$GITHUB_SHA"
+            echo "architecture=x86_64"
+            echo "toolchain=$(gcc --version | head -n 1)"
+            echo "gnu_efi=$(dpkg-query -W -f='${Version}' gnu-efi)"
+            echo "sha256=$(sha256sum artifacts/refind_x64.efi | cut -d' ' -f1)"
+            echo "filesystem_driver_count=$(find artifacts/drivers_x64 -maxdepth 1 -type f -name '*_x64.efi' | wc -l | tr -d ' ')"
+          } > artifacts/build-info.txt
+
+      - name: Upload unsigned EFI build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: refind-x64-unsigned-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14

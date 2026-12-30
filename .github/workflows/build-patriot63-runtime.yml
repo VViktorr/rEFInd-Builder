@@ -1,0 +1,80 @@
+name: Build experimental Patriot 6.3 runtime EFI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+
+permissions:
+  contents: read
+
+# Keep the latest run for each workflow/branch; older queued builds are obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-patriot63-runtime:
+    name: Build experimental x64 EFI (F1-F4 sync, F5-F6 async)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Builder and pinned rEFInd
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install GNU-EFI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential binutils gnu-efi python3
+
+      - name: Apply fail-closed Patriot runtime patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply_patriot63_uefi_port.py
+
+      - name: Build experimental rEFInd x64
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C third_party/refind clean
+          make -C third_party/refind gnuefi
+          test -s third_party/refind/refind/refind_x64.efi
+          file third_party/refind/refind/refind_x64.efi | grep -q "PE32+ executable (EFI application) x86-64"
+          objdump -h third_party/refind/refind/refind_x64.efi | grep -q "[.]sbat"
+
+      - name: Create experimental build report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp third_party/refind/refind/refind_x64.efi artifacts/refind_x64_patriot63_experimental.efi
+          sha256sum artifacts/refind_x64_patriot63_experimental.efi > artifacts/SHA256SUMS.txt
+          {
+            echo "artifact=refind_x64_patriot63_experimental.efi"
+            echo "variant=experimental-patriot63-sync-async"
+            echo "signed=false"
+            echo "installed=false"
+            echo "controller_modes=F1-F4 synchronous; F5-F6 callback-queued asynchronous"
+            echo "controller_async_F5_F6=enabled-bounded-spsc-queue"
+            echo "controller_led_feedback=optional-endpoint-0x05-modes-F2-F3-F4-F6"
+            echo "display_switching=disabled"
+            echo "settings_file=patriot63.cfg (validated eight-byte v60)"
+            echo "hardware_compatibility=unverified"
+            echo "upstream_commit=$(git -C third_party/refind rev-parse HEAD)"
+            echo "builder_commit=$GITHUB_SHA"
+            echo "architecture=x86_64"
+            echo "toolchain=$(gcc --version | head -n 1)"
+            echo "sha256=$(sha256sum artifacts/refind_x64_patriot63_experimental.efi | cut -d' ' -f1)"
+          } > artifacts/build-info.txt
+
+      - name: Upload experimental EFI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: refind-patriot63-experimental-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
