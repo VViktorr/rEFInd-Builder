@@ -79,8 +79,11 @@ The experimental image is unsigned and supports synchronous controller
 modes F1-F4 plus callback-queued asynchronous F5-F6 input on the main menu.
 The callback only places samples in a bounded queue; it does not call menu,
 file or graphics services. Cancellation failure blocks further controller
-use. DP/HDMI display switching remains disabled. It is not selected by the
-normal ZIP package builder and has not been tested on physical UEFI hardware.
+use. Only the controller-mode byte is consumed from `patriot63.cfg`;
+timeout, persistent logging, boot-display, UHD and auto-switch fields are not
+applied. Persistent logging is disabled to avoid USB/ESP writes. DP/HDMI
+display switching remains disabled. It is not selected by the normal ZIP
+package builder and has not been tested on physical UEFI hardware.
 Do not treat successful compilation as compatibility or Secure Boot validation.
 
 ## Local profile storage and transfer
