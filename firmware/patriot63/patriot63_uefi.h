@@ -246,12 +246,7 @@ static BOOLEAN Patriot63LoadSettings(VOID)
         return FALSE;
     }
 
-    /* F5/F6 need async callback queueing and cancellation, not sync fallback. */
-    if (Patriot63Settings.controller_mode > 4) {
-        Patriot63Settings.controller_mode = 0;
-        return FALSE;
-    }
-
+    /* F5/F6 are accepted only by the callback-queued async path. */
     return Patriot63Settings.controller_mode != 0;
 }
 
