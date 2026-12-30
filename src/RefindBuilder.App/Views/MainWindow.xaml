@@ -237,7 +237,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
                                         <TextBlock Text="ZACHOWANIE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
-                                        <CheckBox Content="Zapisuj diagnostykę kontrolera" IsChecked="{Binding PatriotControllerLogging}"
+                                        <CheckBox Content="Logowanie kontrolera (ustawienie profilu; zapis pliku wyłączony)" IsChecked="{Binding PatriotControllerLogging}"
                                                   Margin="0,8,0,0" Foreground="{StaticResource TextBrush}"/>
                                         <CheckBox Content="TV preferuje 4K zamiast Full HD" IsChecked="{Binding PatriotTelevisionUhd}"
                                                   Margin="0,8,0,0" Foreground="{StaticResource TextBrush}"/>
@@ -246,7 +246,7 @@
                                                   Foreground="{StaticResource TextBrush}"/>
                                         <TextBlock Text="Tryb AUTO w Patriot nadal wymaga testu kontrolera. Automatyczne przełączanie ekranu nie oznacza klonowania obrazu."
                                                    Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                                        <TextBlock Text="Uwaga: standardowy ZIP Buildera nadal używa czystego upstream rEFInd. Osobny eksperymentalny obraz Patriot 6.3 obsługuje F1–F4 synchronicznie oraz F5–F6 asynchronicznie przez kolejkę callbacków w menu. UHD, wybór DP/HDMI i auto-switch nie są aktywne. Ten wariant nie jest jeszcze dostępny w normalnym kreatorze ZIP i nie był testowany na fizycznym sprzęcie."
+                                        <TextBlock Text="Uwaga: standardowy ZIP Buildera nadal używa czystego upstream rEFInd. Osobny eksperymentalny obraz Patriot 6.3 obsługuje F1–F4 synchronicznie oraz F5–F6 asynchronicznie przez kolejkę callbacków w menu. Timeout Patriot, log do pliku, UHD, wybór DP/HDMI i auto-switch nie są jeszcze wykonywane przez firmware; trwały log pozostaje wyłączony, aby nie zapisywać na USB/ESP. Ten wariant nie jest dostępny w normalnym kreatorze ZIP i nie był testowany na fizycznym sprzęcie."
                                                    Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                     </StackPanel>
                                 </Grid>
