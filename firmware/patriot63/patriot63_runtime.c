@@ -282,6 +282,102 @@ bool patriot63_parse_report(
     return true;
 }
 
+void patriot63_async_queue_reset(patriot63_async_queue *queue, uint32_t generation)
+{
+    if (queue == NULL) {
+        return;
+    }
+
+    /* The caller must cancel the producer and wait for callbacks to finish. */
+    __atomic_store_n(&queue->generation, generation, __ATOMIC_RELEASE);
+    __atomic_store_n(&queue->head, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&queue->tail, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&queue->dropped, 0, __ATOMIC_RELAXED);
+}
+
+bool patriot63_async_queue_push(
+    patriot63_async_queue *queue,
+    uint32_t generation,
+    const uint8_t *data,
+    size_t length,
+    uint32_t transfer_result)
+{
+    uint32_t head;
+    uint32_t tail;
+    uint32_t next;
+    patriot63_async_sample *slot;
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    if (length > PATRIOT63_ASYNC_SAMPLE_CAPACITY || (length != 0 && data == NULL)) {
+        __atomic_add_fetch(&queue->dropped, 1, __ATOMIC_RELAXED);
+        return false;
+    }
+
+    if (__atomic_load_n(&queue->generation, __ATOMIC_ACQUIRE) != generation) {
+        return false;
+    }
+
+    head = __atomic_load_n(&queue->head, __ATOMIC_RELAXED);
+    tail = __atomic_load_n(&queue->tail, __ATOMIC_ACQUIRE);
+    next = (head + 1U) & (PATRIOT63_ASYNC_QUEUE_CAPACITY - 1U);
+
+    if (next == tail) {
+        __atomic_add_fetch(&queue->dropped, 1, __ATOMIC_RELAXED);
+        return false;
+    }
+
+    slot = &queue->samples[head];
+    if (length != 0) {
+        memcpy(slot->data, data, length);
+    }
+    slot->length = length;
+    slot->transfer_result = transfer_result;
+    slot->generation = generation;
+
+    __atomic_store_n(&queue->head, next, __ATOMIC_RELEASE);
+    return true;
+}
+
+bool patriot63_async_queue_pop(patriot63_async_queue *queue, patriot63_async_sample *sample)
+{
+    if (queue == NULL || sample == NULL) {
+        return false;
+    }
+
+    for (;;) {
+        uint32_t tail = __atomic_load_n(&queue->tail, __ATOMIC_RELAXED);
+        uint32_t head = __atomic_load_n(&queue->head, __ATOMIC_ACQUIRE);
+        uint32_t generation;
+
+        if (tail == head) {
+            return false;
+        }
+
+        *sample = queue->samples[tail];
+        __atomic_store_n(
+            &queue->tail,
+            (tail + 1U) & (PATRIOT63_ASYNC_QUEUE_CAPACITY - 1U),
+            __ATOMIC_RELEASE);
+
+        generation = __atomic_load_n(&queue->generation, __ATOMIC_ACQUIRE);
+        if (sample->generation == generation) {
+            return true;
+        }
+    }
+}
+
+uint32_t patriot63_async_queue_dropped(const patriot63_async_queue *queue)
+{
+    if (queue == NULL) {
+        return 0;
+    }
+
+    return __atomic_load_n(&queue->dropped, __ATOMIC_ACQUIRE);
+}
+
 void patriot63_settings_set_defaults(patriot63_settings *settings)
 {
     if (settings == NULL) {
