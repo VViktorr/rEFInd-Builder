@@ -35,6 +35,8 @@
 #define PATRIOT63_STICK_ACTIVATION           15500
 
 #define PATRIOT63_CONFIG_LENGTH              8U
+#define PATRIOT63_ASYNC_QUEUE_CAPACITY        32U
+#define PATRIOT63_ASYNC_SAMPLE_CAPACITY       64U
 #define PATRIOT63_CONFIG_MAGIC               ((uint8_t)'P')
 #define PATRIOT63_CONFIG_VERSION             UINT8_C(60)
 #define PATRIOT63_CONTROLLER_MODE_MAX        UINT8_C(6)
@@ -81,6 +83,21 @@ typedef struct {
     uint8_t boot_display;
     bool auto_switch;
 } patriot63_settings;
+
+typedef struct {
+    uint8_t data[PATRIOT63_ASYNC_SAMPLE_CAPACITY];
+    size_t length;
+    uint32_t transfer_result;
+    uint32_t generation;
+} patriot63_async_sample;
+
+typedef struct {
+    patriot63_async_sample samples[PATRIOT63_ASYNC_QUEUE_CAPACITY];
+    uint32_t head;
+    uint32_t tail;
+    uint32_t generation;
+    uint32_t dropped;
+} patriot63_async_queue;
 
 typedef enum {
     PATRIOT63_INPUT_NONE = 0,
@@ -170,6 +187,21 @@ bool patriot63_parse_settings(
     const uint8_t *data,
     size_t data_length,
     patriot63_settings *settings);
+
+/*
+ * Single-producer/single-consumer bounded queue for UEFI USB async callbacks.
+ * Call reset only after the USB transfer is cancelled and all callbacks have
+ * left the producer. Push performs no allocation or firmware service calls.
+ */
+void patriot63_async_queue_reset(patriot63_async_queue *queue, uint32_t generation);
+bool patriot63_async_queue_push(
+    patriot63_async_queue *queue,
+    uint32_t generation,
+    const uint8_t *data,
+    size_t length,
+    uint32_t transfer_result);
+bool patriot63_async_queue_pop(patriot63_async_queue *queue, patriot63_async_sample *sample);
+uint32_t patriot63_async_queue_dropped(const patriot63_async_queue *queue);
 
 void patriot63_input_mapper_reset(patriot63_input_mapper *mapper);
 
